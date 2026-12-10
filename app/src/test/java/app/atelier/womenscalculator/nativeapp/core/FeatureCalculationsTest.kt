@@ -122,8 +122,7 @@ class FeatureCalculationsTest {
   assertEquals(750, WaterIntakeLog.amount(updated, later))
  }
 
-}
-@Test fun exchangeRatesRejectZeroNegativeAndNonFiniteValues() {
+ @Test fun exchangeRatesRejectZeroNegativeAndNonFiniteValues() {
   val badSnapshots = listOf(
    RateSnapshot(mapOf("USD" to 1.0, "JPY" to 0.0), "bad", 1L, RateSource.LIVE),
    RateSnapshot(mapOf("USD" to 1.0, "JPY" to -1.0), "bad", 1L, RateSource.LIVE),
@@ -144,9 +143,7 @@ class FeatureCalculationsTest {
   assertEquals(100.0, result.effectiveDiscountPercent, .0001)
  }
  @Test fun cycleFutureStartAndBoundaryLengthsRemainStable() {
-  val future = CycleMath.estimate(
-   LocalDate.parse("2026-12-20"), 45, 10, LocalDate.parse("2026-12-10")
-  )
+  val future = CycleMath.estimate(LocalDate.parse("2026-12-20"), 45, 10, LocalDate.parse("2026-12-10"))
   assertEquals(1, future.cycleDay)
   assertEquals(LocalDate.parse("2027-02-03"), future.nextPeriod)
   assertEquals(55L, future.daysUntilNext)
@@ -166,3 +163,5 @@ class FeatureCalculationsTest {
   assertEquals(350, WaterIntakeLog.amount(raw, date))
   assertEquals(0, WaterIntakeLog.amount(raw, date.plusDays(1)))
  }
+
+}

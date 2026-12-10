@@ -69,8 +69,7 @@ class MathEngineTest {
         assertEquals(1.0, MathEngine.evaluate("1e-10×1e10"), 0.0)
         assertThrows(IllegalArgumentException::class.java) { MathEngine.evaluate("1e+") }
     }
-}
-@Test fun malformedAndOverflowingScientificLiteralsAreRejected() {
+    @Test fun malformedAndOverflowingScientificLiteralsAreRejected() {
         assertThrows(IllegalArgumentException::class.java) { MathEngine.evaluate("1e2.3") }
         assertThrows(IllegalArgumentException::class.java) { MathEngine.evaluate("1e9999") }
         assertThrows(IllegalArgumentException::class.java) { MathEngine.evaluate("1e+") }
@@ -86,3 +85,5 @@ class MathEngineTest {
         assertThrows(IllegalArgumentException::class.java) { MathEngine.evaluate("(2+3") }
         assertThrows(IllegalArgumentException::class.java) { MathEngine.evaluate("2..3") }
     }
+
+}
