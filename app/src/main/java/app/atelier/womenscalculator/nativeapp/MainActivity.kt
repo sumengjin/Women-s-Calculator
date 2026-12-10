@@ -73,7 +73,7 @@ private fun WomensCalculatorApp() {
                     onSound = { soundEnabled = !soundEnabled }
                 )
             } else {
-                FeaturePlaceholder(Modifier.padding(padding), selected)
+                Box(Modifier.padding(padding)) { FeatureScreen(selected) }
             }
         }
     }

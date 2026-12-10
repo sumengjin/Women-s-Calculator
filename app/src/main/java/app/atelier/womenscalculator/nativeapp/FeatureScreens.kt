@@ -1,0 +1,286 @@
+package app.atelier.womenscalculator.nativeapp
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.atelier.womenscalculator.nativeapp.core.*
+import app.atelier.womenscalculator.nativeapp.data.ExchangeRateRepository
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+@Composable
+fun FeatureScreen(title: String) {
+    when (title) {
+        "匯率轉換" -> CurrencyScreen()
+        "購物分帳" -> ShoppingScreen()
+        "週期估算" -> CycleScreen()
+        "健康工具" -> WellnessScreen()
+        else -> Text(title)
+    }
+}
+
+@Composable
+private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 1.dp) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun NumberField(label: String, value: String, onValue: (String) -> Unit, modifier: Modifier = Modifier) {
+    OutlinedTextField(value, onValue, modifier = modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+}
+
+@Composable
+private fun CurrencyPicker(label: String, selected: String, onSelected: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { expanded = true }) { Text("$label：$selected") }
+        DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+            CurrencyCatalog.all.forEach { currency ->
+                DropdownMenuItem(text = { Text("${currency.code} · ${currency.name}") }, onClick = { onSelected(currency.code); expanded = false })
+            }
+        }
+    }
+}
+
+@Composable
+private fun CurrencyScreen() {
+    val context = LocalContext.current
+    val repository = remember(context) { ExchangeRateRepository(context) }
+    val scope = rememberCoroutineScope()
+    var snapshot by remember { mutableStateOf(RateSnapshot(ExchangeRateMath.fallback, "離線預設基準", 0L, RateSource.FALLBACK)) }
+    var warning by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var amount by remember { mutableStateOf("100") }
+    var from by remember { mutableStateOf("USD") }
+    var to by remember { mutableStateOf("JPY") }
+    var customEnabled by remember { mutableStateOf(false) }
+    var customRate by remember { mutableStateOf("") }
+    fun refresh() {
+        scope.launch {
+            loading = true
+            runCatching { repository.refresh() }.onSuccess { snapshot = it; warning = null }
+                .onFailure { warning = "即時匯率更新失敗，保留目前資料。" }
+            loading = false
+        }
+    }
+    LaunchedEffect(repository) {
+        val loaded = repository.load()
+        snapshot = loaded.snapshot
+        warning = loaded.warning
+        loading = false
+    }
+    val value = amount.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+    val marketRate = ExchangeRateMath.rate(snapshot, from, to)
+    val custom = customRate.toDoubleOrNull()?.takeIf { it > 0 }
+    val converted = if (customEnabled && custom != null) value * custom else ExchangeRateMath.convert(value, snapshot, from, to)
+    val target = CurrencyCatalog.get(to)
+    val sourceLabel = when (snapshot.source) { RateSource.LIVE -> "即時市場匯率"; RateSource.CACHE -> "本機快取匯率"; RateSource.FALLBACK -> "離線基準匯率" }
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            SectionCard("全球匯率轉換") {
+                Text("$sourceLabel · 更新日期：${snapshot.updatedAt}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                warning?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+                NumberField("換算金額", amount, { amount = it })
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CurrencyPicker("來源", from) { from = it }
+                    Text("⇄")
+                    CurrencyPicker("目標", to) { to = it }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(customEnabled, { customEnabled = it })
+                    Text("使用自訂刷卡匯率")
+                }
+                if (customEnabled) NumberField("1 $from = ? $to", customRate, { customRate = it })
+                Text("${target.symbol} ${money(converted, to)}", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text(if (customEnabled && custom != null) "自訂匯率：1 $from = $custom $to" else "市場匯率：1 $from = ${money(marketRate, to)} $to", fontSize = 12.sp)
+                Button(onClick = { refresh() }, enabled = !loading, modifier = Modifier.fillMaxWidth()) { Text(if (loading) "更新中…" else "更新即時匯率") }
+            }
+        }
+        item {
+            SectionCard("多國幣別市場對照") {
+                Text("列表固定使用市場匯率，不受上方自訂刷卡匯率影響。", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                listOf("USD", "EUR", "JPY", "KRW", "GBP", "TWD", "HKD", "CNY", "SGD", "THB").filter { it != from }.forEach { code ->
+                    val meta = CurrencyCatalog.get(code)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column { Text("$code · ${meta.name}", fontWeight = FontWeight.SemiBold); Text("1 $from = ${money(ExchangeRateMath.rate(snapshot, from, code), code)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        Text("${meta.symbol} ${money(ExchangeRateMath.convert(value, snapshot, from, code), code)}")
+                    }
+                    HorizontalDivider()
+                }
+            }
+        }
+    }
+}
+
+private fun money(value: Double, code: String): String {
+    val decimals = CurrencyCatalog.get(code).decimals
+    return String.format(java.util.Locale.US, if (decimals == 0) "%,.0f" else "%,.2f", value)
+}
+
+@Composable
+private fun ShoppingScreen() {
+    var currency by remember { mutableStateOf("USD") }
+    var price by remember { mutableStateOf("120") }
+    var discount by remember { mutableStateOf("20") }
+    var tax by remember { mutableStateOf("0") }
+    var threshold by remember { mutableStateOf("") }
+    var rebate by remember { mutableStateOf("") }
+    var bill by remember { mutableStateOf("96") }
+    var billTax by remember { mutableStateOf("0") }
+    var tip by remember { mutableStateOf("15") }
+    var people by remember { mutableStateOf("4") }
+    var rounding by remember { mutableStateOf(SplitRounding.EXACT) }
+    val meta = CurrencyCatalog.get(currency)
+    val d = ShoppingMath.discount(price.toDoubleOrNull() ?: 0.0, discount.toDoubleOrNull() ?: 0.0, tax.toDoubleOrNull() ?: 0.0, threshold.toDoubleOrNull() ?: 0.0, rebate.toDoubleOrNull() ?: 0.0)
+    val split = ShoppingMath.split(bill.toDoubleOrNull() ?: 0.0, billTax.toDoubleOrNull() ?: 0.0, tip.toDoubleOrNull() ?: 0.0, people.toIntOrNull() ?: 1, rounding)
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            SectionCard("全球購物折扣與稅金") {
+                CurrencyPicker("計價幣別", currency) { currency = it }
+                NumberField("商品原價", price, { price = it })
+                NumberField("折扣 % OFF", discount, { discount = it })
+                NumberField("稅率（負數代表退稅）", tax, { tax = it })
+                NumberField("滿額門檻（選填）", threshold, { threshold = it })
+                NumberField("每門檻折抵金額（選填）", rebate, { rebate = it })
+                Text("折扣後：${meta.symbol} ${money(d.discounted, currency)}")
+                Text("門檻折抵：${meta.symbol} ${money(d.thresholdDeduction, currency)}")
+                Text("稅金／退稅：${meta.symbol} ${money(d.taxAmount, currency)}")
+                Text("最終應付", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${meta.symbol} ${money(d.finalPrice, currency)}", fontSize = 28.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Text("相較原價節省 ${String.format(java.util.Locale.US, "%.1f", d.effectiveDiscountPercent)}%", fontSize = 12.sp)
+            }
+        }
+        item {
+            SectionCard("聚餐小費與分帳") {
+                NumberField("帳單小計", bill, { bill = it })
+                NumberField("稅率 %", billTax, { billTax = it })
+                NumberField("小費／服務費 %", tip, { tip = it })
+                NumberField("分攤人數", people, { people = it })
+                Text("每人應付", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${meta.symbol} ${money(split, currency)}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(rounding == SplitRounding.EXACT, { rounding = SplitRounding.EXACT }, label = { Text("精確") })
+                    FilterChip(rounding == SplitRounding.NEAREST, { rounding = SplitRounding.NEAREST }, label = { Text("四捨五入") })
+                    FilterChip(rounding == SplitRounding.ROUND_UP, { rounding = SplitRounding.ROUND_UP }, label = { Text("無條件進位") })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CycleScreen() {
+    var lastStart by remember { mutableStateOf(LocalDate.now().minusDays(12).toString()) }
+    var cycle by remember { mutableIntStateOf(28) }
+    var period by remember { mutableIntStateOf(5) }
+    val date = runCatching { LocalDate.parse(lastStart) }.getOrDefault(LocalDate.now())
+    val estimate = CycleMath.estimate(date, cycle, period)
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            SectionCard("經期日曆推算") {
+                Text("資料僅保存在本機，不會上傳。日期格式 YYYY-MM-DD。", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(lastStart, { lastStart = it }, modifier = Modifier.fillMaxWidth(), label = { Text("最近一次經期開始日") }, singleLine = true)
+                StepperRow("平均週期長度", cycle, "天", 21, 45) { cycle = it }
+                StepperRow("平均經期天數", period, "天", 2, 10) { period = it }
+                Text("目前第 ${estimate.cycleDay} 天 · ${estimate.phase}", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text(estimate.phaseTip)
+                Text("預計下次經期：${estimate.nextPeriod}（約 ${estimate.daysUntilNext} 天後）")
+                Text("預估排卵日：${estimate.ovulation}")
+                Text("參考易孕期：${estimate.fertileStart} – ${estimate.fertileEnd}")
+            }
+        }
+        item {
+            SectionCard("未來三次週期預估") {
+                estimate.forecasts.forEachIndexed { index, f ->
+                    Text("第 ${index + 1} 次：${f.periodStart} – ${f.periodEnd}")
+                    Text("排卵日 ${f.ovulation} · 易孕期 ${f.fertileStart} – ${f.fertileEnd}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (index < 2) HorizontalDivider()
+                }
+            }
+        }
+        item { Text("週期推算依固定日數模型估算，可能因壓力、作息或個人體質而提前或延後；僅供日常規劃參考，非醫療診斷或避孕依據。", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}
+
+@Composable
+private fun StepperRow(title: String, value: Int, suffix: String, min: Int, max: Int, onChange: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(title)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = { onChange((value - 1).coerceAtLeast(min)) }, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("−") }
+            Text("$value $suffix", Modifier.padding(horizontal = 10.dp), fontWeight = FontWeight.SemiBold)
+            OutlinedButton(onClick = { onChange((value + 1).coerceAtMost(max)) }, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("+") }
+        }
+    }
+}
+
+@Composable
+private fun WellnessScreen() {
+    var height by remember { mutableStateOf("162") }
+    var weight by remember { mutableStateOf("52") }
+    var age by remember { mutableStateOf("27") }
+    var activity by remember { mutableFloatStateOf(1.375f) }
+    var water by remember { mutableIntStateOf(0) }
+    var ml by remember { mutableStateOf("50") }
+    var oz by remember { mutableStateOf("1.69") }
+    var shoe by remember { mutableStateOf("23.5") }
+    val metrics = WellnessMath.calculate(height.toDoubleOrNull() ?: 160.0, weight.toDoubleOrNull() ?: 50.0, age.toIntOrNull() ?: 26, activity.toDouble())
+    val bmiLabel = when { metrics.bmi < 18.5 -> "體重偏輕"; metrics.bmi < 24 -> "標準範圍"; metrics.bmi < 27 -> "微幅過重"; else -> "體重過重" }
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            SectionCard("女性體態與代謝估算") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NumberField("身高 cm", height, { height = it }, Modifier.weight(1f))
+                    NumberField("體重 kg", weight, { weight = it }, Modifier.weight(1f))
+                    NumberField("年齡", age, { age = it }, Modifier.weight(1f))
+                }
+                Text("日常活動量")
+                listOf(1.2f to "久坐", 1.375f to "輕度", 1.55f to "中度", 1.725f to "高度").forEach { (factor, label) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(activity == factor, { activity = factor }); Text("$label（$factor）") }
+                }
+                Text("BMI：%.1f · %s".format(java.util.Locale.US, metrics.bmi, bmiLabel), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text("基礎代謝 BMR：${metrics.bmr} kcal／日")
+                Text("每日總消耗 TDEE：約 ${metrics.tdee} kcal／日")
+                Text("溫和熱量參考值：約 ${metrics.gentleCut} kcal／日")
+                Text("以上為公式估算，不是醫療診斷。", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item {
+            SectionCard("每日飲水紀錄") {
+                Text("建議參考目標：${metrics.waterTargetMl} ml")
+                LinearProgressIndicator(progress = { (water.toFloat() / metrics.waterTargetMl.coerceAtLeast(1)).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+                Text("$water ml · ${(water * 100 / metrics.waterTargetMl.coerceAtLeast(1)).coerceAtMost(100)}%")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { water = (water - 250).coerceAtLeast(0) }) { Text("−250 ml") }
+                    Button(onClick = { water += 250 }) { Text("+250 ml") }
+                    OutlinedButton(onClick = { water = 0 }) { Text("歸零") }
+                }
+            }
+        }
+        item {
+            SectionCard("容量與鞋碼換算") {
+                NumberField("毫升 ml", ml, { ml = it; it.toDoubleOrNull()?.let { n -> oz = "%.2f".format(java.util.Locale.US, WellnessMath.mlToOz(n)) } })
+                NumberField("液量盎司 fl oz", oz, { oz = it; it.toDoubleOrNull()?.let { n -> ml = "%.1f".format(java.util.Locale.US, WellnessMath.ozToMl(n)) } })
+                NumberField("腳長 cm", shoe, { shoe = it })
+                val cm = shoe.toDoubleOrNull() ?: 23.5
+                Text("女鞋參考：EU ${WellnessMath.shoeEu(cm)} · US ${"%.1f".format(java.util.Locale.US, WellnessMath.shoeUsWomen(cm))}")
+                Text("鞋碼因品牌與版型不同，請以實際試穿為準。", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
