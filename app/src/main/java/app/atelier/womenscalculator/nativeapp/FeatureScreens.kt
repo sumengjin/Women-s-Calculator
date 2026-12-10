@@ -224,7 +224,22 @@ private fun ShoppingScreen(onSaveToHistory: (String, String, String) -> Unit) {
                         FilterChip((discount.toDoubleOrNull() ?: 0.0) == value.toDouble(), { discount = value.toString() }, label = { Text(if (discountMode == "off") "$value%" else "${(100 - value) / 10}折") })
                     }
                 }
+                Slider(
+                    value = (discount.toFloatOrNull() ?: 20f).coerceIn(0f, 90f),
+                    onValueChange = { discount = it.toInt().toString() },
+                    valueRange = 0f..90f,
+                    steps = 89
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip((discount.toDoubleOrNull() ?: 0.0) == 25.0, { discount = "25" }, label = { Text("第二件半價") })
+                    FilterChip((discount.toDoubleOrNull() ?: 0.0) == 50.0, { discount = "50" }, label = { Text("買一送一") })
+                }
                 NumberField("稅率（負數代表退稅）", tax, { tax = it })
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(tax == "0", { tax = "0" }, label = { Text("含稅 0%") })
+                    FilterChip(tax == "10", { tax = "10" }, label = { Text("+10% 稅") })
+                    FilterChip(tax == "-10", { tax = "-10" }, label = { Text("-10% 退稅") })
+                }
                 NumberField("滿額門檻（選填）", threshold, { threshold = it })
                 NumberField("每門檻折抵金額（選填）", rebate, { rebate = it })
                 Text("折扣後：${meta.symbol} ${money(d.discounted, currency)}")
@@ -272,7 +287,7 @@ private fun ShoppingScreen(onSaveToHistory: (String, String, String) -> Unit) {
                     val subtotal = bill.toDoubleOrNull() ?: 0.0
                     val taxValue = subtotal * (billTax.toDoubleOrNull() ?: 0.0) / 100.0
                     val tipValue = subtotal * activeTip / 100.0
-                    clipboard.setText(AnnotatedString("聚餐分帳明細 ($billCurrency)\n帳單小計：${money(subtotal, billCurrency)}\n稅金：${money(taxValue, billCurrency)}\n小費：${money(tipValue, billCurrency)}\n總計：${money(subtotal + taxValue + tipValue, billCurrency)}\n分攤人數：$people\n每人應付：${money(split, billCurrency, splitDecimals)}"))
+                    clipboard.setText(AnnotatedString("聚餐分帳明細 ($billCurrency)\n帳單小計：${money(subtotal, billCurrency)}\n稅金：${money(taxValue, billCurrency)}\n小費：${money(tipValue, billCurrency)}\n總計：${money(subtotal + taxValue + tipValue, billCurrency)}\n分攤人數：$peopleCount\n每人應付：${money(split, billCurrency, splitDecimals)}"))
                 }, modifier = Modifier.fillMaxWidth()) { Text("複製分帳明細") }
             }
         }
