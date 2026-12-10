@@ -17,6 +17,10 @@ class FeatureCalculationsTest {
   val refund = ShoppingMath.discount(100.0, 0.0, -8.0)
   assertEquals(92.0, refund.finalPrice, .0001)
  }
+ @Test fun splitTaxAndTipCannotBecomeNegativeRefunds() {
+  assertEquals(50.0, ShoppingMath.split(100.0, -10.0, -5.0, 2, SplitRounding.EXACT), .0001)
+  assertEquals(0.0, ShoppingMath.split(-100.0, 0.0, 0.0, 2, SplitRounding.EXACT), .0001)
+ }
  @Test fun splitRoundingModesAreDistinct() {
   assertEquals(25.0, ShoppingMath.split(100.0, 0.0, 0.0, 4, SplitRounding.EXACT), .0001)
   assertEquals(26.0, ShoppingMath.split(101.0, 0.0, 0.0, 4, SplitRounding.ROUND_UP), .0001)

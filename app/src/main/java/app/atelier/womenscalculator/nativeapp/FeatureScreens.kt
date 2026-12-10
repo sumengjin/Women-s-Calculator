@@ -121,12 +121,17 @@ private fun CurrencyScreen(onSaveToHistory: (String, String, String) -> Unit) {
                         from = to
                         to = oldFrom
                         val rate = customRate.toDoubleOrNull()
-                        if (rate != null && rate > 0) customRate = (1.0 / rate).toString()
+                        if (customEnabled && rate != null && rate > 0) customRate = (1.0 / rate).toString()
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("⇄ 交換來源與目標幣別") }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(customEnabled, { customEnabledRaw = it.toString() })
+                    Checkbox(customEnabled, { enabled ->
+                        if (enabled && customRate.isBlank()) {
+                            customRate = if (marketRate >= 10.0) "%.2f".format(java.util.Locale.US, marketRate) else "%.4f".format(java.util.Locale.US, marketRate)
+                        }
+                        customEnabledRaw = enabled.toString()
+                    })
                     Text("使用自訂刷卡匯率")
                 }
                 if (customEnabled) NumberField("1 $from = ? $to", customRate, { customRate = it })
