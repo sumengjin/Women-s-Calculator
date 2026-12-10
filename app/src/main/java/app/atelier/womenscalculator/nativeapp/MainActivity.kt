@@ -18,8 +18,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusable
-import androidx.compose.ui.input.key.nativeKeyEvent
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalView
@@ -204,29 +208,33 @@ private fun CalculatorScreen(
     val keyboardModifier = Modifier
         .focusRequester(focusRequester)
         .onPreviewKeyEvent { event ->
-            val native = event.nativeKeyEvent
-            if (native.action != android.view.KeyEvent.ACTION_DOWN) {
+            if (event.type != KeyEventType.KeyDown) {
                 false
             } else {
-                val key = when (native.keyCode) {
-                    android.view.KeyEvent.KEYCODE_DEL, android.view.KeyEvent.KEYCODE_FORWARD_DEL -> "⌫"
-                    android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_NUMPAD_ENTER -> "="
-                    android.view.KeyEvent.KEYCODE_ESCAPE -> "AC"
-                    else -> {
-                        val codePoint = native.unicodeChar
-                        if (codePoint == 0) null else when (codePoint.toChar()) {
-                            in '0'..'9' -> codePoint.toChar().toString()
-                            '.' -> "."
-                            '+' -> "+"
-                            '-' -> "−"
-                            '*' -> "×"
-                            '/' -> "÷"
-                            '%' -> "%"
-                            '(' -> "("
-                            ')' -> ")"
-                            '=' -> "="
-                            else -> null
-                        }
+                val key = when (event.key) {
+                    Key.Zero, Key.NumPad0 -> "0"
+                    Key.One, Key.NumPad1 -> "1"
+                    Key.Two, Key.NumPad2 -> "2"
+                    Key.Three, Key.NumPad3 -> "3"
+                    Key.Four, Key.NumPad4 -> "4"
+                    Key.Five, Key.NumPad5 -> "5"
+                    Key.Six, Key.NumPad6 -> "6"
+                    Key.Seven, Key.NumPad7 -> "7"
+                    Key.Eight, Key.NumPad8 -> "8"
+                    Key.Nine, Key.NumPad9 -> "9"
+                    Key.Period, Key.NumPadDot -> "."
+                    Key.Plus, Key.NumPadAdd -> "+"
+                    Key.Minus, Key.NumPadSubtract -> "−"
+                    Key.Multiply, Key.NumPadMultiply -> "×"
+                    Key.Slash, Key.NumPadDivide -> "÷"
+                    Key.Enter, Key.NumPadEnter, Key.Equals, Key.NumPadEquals -> if (event.isShiftPressed && event.key == Key.Equals) "+" else "="
+                    Key.Backspace, Key.Delete -> "⌫"
+                    Key.Escape -> "AC"
+                    else -> when {
+                        event.isShiftPressed && event.key == Key.Five -> "%"
+                        event.isShiftPressed && event.key == Key.Nine -> "("
+                        event.isShiftPressed && event.key == Key.Zero -> ")"
+                        else -> null
                     }
                 }
                 if (key == null) false else { basicKeyHandler(key); true }
