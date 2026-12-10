@@ -377,9 +377,13 @@ private fun WellnessScreen() {
     var age by rememberLocalString("wellness_age", "27")
     var activityText by rememberLocalString("wellness_activity", "1.375")
     val activity = activityText.toFloatOrNull() ?: 1.375f
-    val todayKey = LocalDate.now().toString()
+    val today = LocalDate.now()
+    val todayKey = today.toString()
     var waterRecord by rememberLocalString("wellness_water_daily", "$todayKey|0")
-    val water = if (waterRecord.substringBefore("|") == todayKey) waterRecord.substringAfter("|", "0").toIntOrNull() ?: 0 else 0
+    val water = WaterIntakeLog.amount(waterRecord, today)
+    val recentWaterRecords = WaterIntakeLog.decode(waterRecord).entries
+        .sortedByDescending { it.key }
+        .take(7)
     var ml by rememberLocalString("wellness_ml", "50")
     var oz by rememberLocalString("wellness_oz", "1.69")
     var shoe by rememberLocalString("wellness_shoe", "23.5")
@@ -420,12 +424,19 @@ private fun WellnessScreen() {
                 LinearProgressIndicator(progress = { (water.toFloat() / metrics.waterTargetMl.coerceAtLeast(1)).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
                 Text("$water ml · ${(water * 100 / metrics.waterTargetMl.coerceAtLeast(1)).coerceAtMost(100)}%")
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { waterRecord = "$todayKey|${water + 250}" }, modifier = Modifier.weight(1f)) { Text("+250 ml") }
-                    Button(onClick = { waterRecord = "$todayKey|${water + 500}" }, modifier = Modifier.weight(1f)) { Text("+500 ml") }
+                    Button(onClick = { waterRecord = WaterIntakeLog.add(waterRecord, today, 250) }, modifier = Modifier.weight(1f)) { Text("+250 ml") }
+                    Button(onClick = { waterRecord = WaterIntakeLog.add(waterRecord, today, 500) }, modifier = Modifier.weight(1f)) { Text("+500 ml") }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { waterRecord = "$todayKey|${(water - 250).coerceAtLeast(0)}" }, modifier = Modifier.weight(1f)) { Text("−250 ml") }
-                    OutlinedButton(onClick = { waterRecord = "$todayKey|0" }, modifier = Modifier.weight(1f)) { Text("歸零") }
+                    OutlinedButton(onClick = { waterRecord = WaterIntakeLog.add(waterRecord, today, -250) }, modifier = Modifier.weight(1f)) { Text("−250 ml") }
+                    OutlinedButton(onClick = { waterRecord = WaterIntakeLog.add(waterRecord, today, -water) }, modifier = Modifier.weight(1f)) { Text("歸零") }
+                }
+                Text("最近 7 天紀錄", fontWeight = FontWeight.SemiBold)
+                recentWaterRecords.forEach { entry ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(entry.key.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${entry.value} ml")
+                    }
                 }
             }
         }
