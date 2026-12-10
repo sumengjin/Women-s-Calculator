@@ -1,4 +1,4 @@
-name: Android validation
+name: Android validation and device-debug APK
 
 on:
   push:
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   test:
-    name: Validate native Android source (no APK)
+    name: Test and package debug APK for device testing
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -33,5 +33,16 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Compile and run unit tests only
+      - name: Compile and run unit tests
         run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Assemble installable debug APK
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: womens-calculator-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
