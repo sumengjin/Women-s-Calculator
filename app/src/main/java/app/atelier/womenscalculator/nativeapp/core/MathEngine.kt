@@ -85,9 +85,13 @@ object MathEngine {
                         while (i < text.length && text[i].isDigit()) i++
                         require(i > exponentStart) { "數字格式錯誤" }
                     }
+                    // A decimal point immediately after an exponent is part of a malformed
+                    // numeric literal (for example 1e2.3), not implicit multiplication.
+                    require(i >= text.length || text[i] != '.') { "數字格式錯誤" }
                     val raw = text.substring(start, i)
-                    require(raw != "." && raw.toDoubleOrNull() != null) { "數字格式錯誤" }
-                    val next = Token.Number(raw.toDouble())
+                    val numericValue = raw.toDoubleOrNull()
+                    require(raw != "." && numericValue != null && numericValue.isFinite()) { "數字格式錯誤" }
+                    val next = Token.Number(numericValue)
                     if (needsImplicitMultiply(result.lastOrNull(), next)) result += Token.Operator('*')
                     result += next
                 }
