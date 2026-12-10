@@ -123,3 +123,46 @@ class FeatureCalculationsTest {
  }
 
 }
+@Test fun exchangeRatesRejectZeroNegativeAndNonFiniteValues() {
+  val badSnapshots = listOf(
+   RateSnapshot(mapOf("USD" to 1.0, "JPY" to 0.0), "bad", 1L, RateSource.LIVE),
+   RateSnapshot(mapOf("USD" to 1.0, "JPY" to -1.0), "bad", 1L, RateSource.LIVE),
+   RateSnapshot(mapOf("USD" to 1.0, "JPY" to Double.NaN), "bad", 1L, RateSource.LIVE),
+   RateSnapshot(mapOf("USD" to 1.0, "JPY" to Double.POSITIVE_INFINITY), "bad", 1L, RateSource.LIVE)
+  )
+  badSnapshots.forEach { snapshot ->
+   org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+    ExchangeRateMath.rate(snapshot, "USD", "JPY")
+   }
+  }
+ }
+ @Test fun shoppingThresholdRebateCannotMakeFinalPriceNegative() {
+  val result = ShoppingMath.discount(100.0, 50.0, 0.0, 1.0, 99.0)
+  assertEquals(50.0, result.discounted, .0001)
+  assertEquals(50.0, result.thresholdDeduction, .0001)
+  assertEquals(0.0, result.finalPrice, .0001)
+  assertEquals(100.0, result.effectiveDiscountPercent, .0001)
+ }
+ @Test fun cycleFutureStartAndBoundaryLengthsRemainStable() {
+  val future = CycleMath.estimate(
+   LocalDate.parse("2026-12-20"), 45, 10, LocalDate.parse("2026-12-10")
+  )
+  assertEquals(1, future.cycleDay)
+  assertEquals(LocalDate.parse("2027-02-03"), future.nextPeriod)
+  assertEquals(55L, future.daysUntilNext)
+  assertEquals(LocalDate.parse("2027-02-03"), future.forecasts.first().periodStart)
+  assertEquals(LocalDate.parse("2027-02-12"), future.forecasts.first().periodEnd)
+ }
+ @Test fun wellnessClampsOutOfRangeInputsBeforeCalculating() {
+  val metrics = WellnessMath.calculate(0.0, 0.0, -10, 0.0)
+  assertEquals(30.0, metrics.bmi, .0001)
+  assertEquals(704, metrics.bmr)
+  assertEquals(704, metrics.tdee)
+  assertEquals(1050, metrics.waterTargetMl)
+ }
+ @Test fun waterLogDuplicateDatesUseLatestValidEntryAndIgnoreMalformedRows() {
+  val date = LocalDate.parse("2026-12-10")
+  val raw = "2026-12-10=100;bad-row;2026-12-10=350;2026-12-11=oops"
+  assertEquals(350, WaterIntakeLog.amount(raw, date))
+  assertEquals(0, WaterIntakeLog.amount(raw, date.plusDays(1)))
+ }

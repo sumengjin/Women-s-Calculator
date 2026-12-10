@@ -70,3 +70,19 @@ class MathEngineTest {
         assertThrows(IllegalArgumentException::class.java) { MathEngine.evaluate("1e+") }
     }
 }
+@Test fun malformedAndOverflowingScientificLiteralsAreRejected() {
+        assertThrows(IllegalArgumentException::class.java) { MathEngine.evaluate("1e2.3") }
+        assertThrows(IllegalArgumentException::class.java) { MathEngine.evaluate("1e9999") }
+        assertThrows(IllegalArgumentException::class.java) { MathEngine.evaluate("1e+") }
+    }
+
+    @Test fun scientificNotationContinuesThroughNormalOperators() {
+        assertEquals(2.0e12, MathEngine.evaluate("1e+12×2"), 0.0)
+        assertEquals(1.0, MathEngine.evaluate("1e-10×1e10"), 0.0)
+    }
+
+    @Test fun malformedExpressionsDoNotReturnPartialResults() {
+        assertThrows(IllegalArgumentException::class.java) { MathEngine.evaluate("2+") }
+        assertThrows(IllegalArgumentException::class.java) { MathEngine.evaluate("(2+3") }
+        assertThrows(IllegalArgumentException::class.java) { MathEngine.evaluate("2..3") }
+    }
