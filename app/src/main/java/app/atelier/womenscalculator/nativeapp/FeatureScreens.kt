@@ -48,7 +48,7 @@ private fun NumberField(label: String, value: String, onValue: (String) -> Unit,
 }
 
 @Composable
-private fun CurrencyPicker(label: String, selected: String, onSelected: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun CurrencyPicker(label: String, selected: String, modifier: Modifier = Modifier, onSelected: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier) {
         OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text("$label：$selected", maxLines = 1) }
@@ -102,8 +102,8 @@ private fun CurrencyScreen(onSaveToHistory: (String, String, String) -> Unit) {
                 warning?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
                 NumberField("換算金額", amount, { amount = it })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CurrencyPicker("來源", from, { from = it }, Modifier.weight(1f))
-                    CurrencyPicker("目標", to, { to = it }, Modifier.weight(1f))
+                    CurrencyPicker("來源", from, Modifier.weight(1f)) { selected -> if (selected != from) customRate = ""; from = selected }
+                    CurrencyPicker("目標", to, Modifier.weight(1f)) { selected -> if (selected != to) customRate = ""; to = selected }
                 }
                 OutlinedButton(
                     onClick = {

@@ -53,7 +53,7 @@ object ShoppingMath {
     fun split(amount: Double, taxPercent: Double, tipPercent: Double, people: Int, rounding: SplitRounding): Double {
         val total = max(0.0, amount) * (1.0 + max(0.0, taxPercent) / 100.0 + max(0.0, tipPercent) / 100.0)
         val raw = total / max(1, people)
-        return when (rounding) { SplitRounding.EXACT -> raw; SplitRounding.ROUND_UP -> ceil(raw); SplitRounding.NEAREST -> kotlin.math.round(raw) }
+        return when (rounding) { SplitRounding.EXACT -> raw; SplitRounding.ROUND_UP -> ceil(raw); SplitRounding.NEAREST -> raw.roundToInt().toDouble() }
     }
 }
 enum class SplitRounding { EXACT, ROUND_UP, NEAREST }
