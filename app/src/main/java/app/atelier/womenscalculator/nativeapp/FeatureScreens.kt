@@ -101,9 +101,18 @@ private fun CurrencyScreen(onSaveToHistory: (String, String, String) -> Unit) {
                 Text("$sourceLabel · 更新日期：${snapshot.updatedAt}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                 warning?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
                 NumberField("換算金額", amount, { amount = it })
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("100", "500", "1000", "10000").forEach { preset ->
+                        FilterChip(
+                            selected = amount == preset,
+                            onClick = { amount = preset },
+                            label = { Text(preset) }
+                        )
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CurrencyPicker("來源", from, Modifier.weight(1f)) { selected -> if (selected != from) customRate = ""; from = selected }
-                    CurrencyPicker("目標", to, Modifier.weight(1f)) { selected -> if (selected != to) customRate = ""; to = selected }
+                    CurrencyPicker("來源", from, Modifier.weight(1f)) { selected -> from = selected }
+                    CurrencyPicker("目標", to, Modifier.weight(1f)) { selected -> to = selected }
                 }
                 OutlinedButton(
                     onClick = {
@@ -136,9 +145,17 @@ private fun CurrencyScreen(onSaveToHistory: (String, String, String) -> Unit) {
                 Text("列表固定使用市場匯率，不受上方自訂刷卡匯率影響。", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 listOf("USD", "EUR", "JPY", "KRW", "GBP", "TWD", "HKD", "CNY", "SGD", "THB").filter { it != from }.forEach { code ->
                     val meta = CurrencyCatalog.get(code)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column { Text("$code · ${meta.name}", fontWeight = FontWeight.SemiBold); Text("1 $from = ${money(ExchangeRateMath.rate(snapshot, from, code), code)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        Text("${meta.symbol} ${money(ExchangeRateMath.convert(value, snapshot, from, code), code)}")
+                    Row(
+                        Modifier.fillMaxWidth().clickable { to = code }.padding(vertical = 10.dp, horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("$code · ${meta.name}", fontWeight = FontWeight.SemiBold, color = if (code == to) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                            Text("1 $from = ${money(ExchangeRateMath.rate(snapshot, from, code), code)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (code == to) Text("目前目標幣別", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Text("${meta.symbol} ${money(ExchangeRateMath.convert(value, snapshot, from, code), code)", color = if (code == to) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                     }
                     HorizontalDivider()
                 }

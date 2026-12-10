@@ -73,7 +73,8 @@ private fun WomensCalculatorApp() {
     var expression by rememberLocalString("calculator_expression", "")
     var result by rememberLocalString("calculator_result", "0")
     var themeId by rememberLocalString("theme_id", "rose-porcelain")
-    var evaluated by remember { mutableStateOf(false) }
+    var evaluatedRaw by rememberLocalString("calculator_evaluated", "false")
+    val evaluated = evaluatedRaw.toBoolean()
     var error by remember { mutableStateOf<String?>(null) }
     var scientificRaw by rememberLocalString("calculator_scientific", "false")
     val scientific = scientificRaw.toBoolean()
@@ -127,7 +128,7 @@ private fun WomensCalculatorApp() {
                 CalculatorScreen(
                     Modifier.padding(padding), expression, result, evaluated, error, scientific,
                     onExpression = { expression = it }, onResult = { result = it },
-                    onEvaluated = { evaluated = it }, onError = { error = it },
+                    onEvaluated = { evaluatedRaw = it.toString() }, onError = { error = it },
                     onScientific = { scientificRaw = it.toString() }, onHistoryChanged = { updated ->
                         history.clear()
                         history.addAll(updated.take(50))
