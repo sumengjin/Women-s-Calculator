@@ -38,7 +38,7 @@ object MathEngine {
         require(value.isFinite()) { "數值超出範圍" }
         val n = clean(value)
         if (kotlin.math.abs(n) >= 1e12 || (kotlin.math.abs(n) > 0 && kotlin.math.abs(n) < 1e-9)) {
-            return String.format(java.util.Locale.US, "%.6e", n).replace(Regex("\\.?0+e"), "e")
+            return String.format(java.util.Locale.US, "%.6e", n).replace(Regex("\\.?0+e"), "e").replace(Regex("e([+-])0+(\\d+)"), "e$1$2")
         }
         val plain = BigDecimal.valueOf(n).stripTrailingZeros().toPlainString()
         val parts = plain.split(".")
