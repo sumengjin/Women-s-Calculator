@@ -153,7 +153,7 @@ private fun CalculatorScreen(
                 }
                 else -> {
                     if (evaluated) { onExpression(if (key == ".") "0." else key); onEvaluated(false) }
-                    else if (key == "." && expression.substringAfterLast(Regex("[+−×÷()]")).contains(".")) Unit
+                    else if (key == "." && expression.split(Regex("[+−×÷()]")).last().contains(".")) Unit
                     else onExpression(if (expression == "0" && key != ".") key else expression + key)
                 }
             }

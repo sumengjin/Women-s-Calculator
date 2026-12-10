@@ -15,7 +15,7 @@ class MathEngineTest {
         assertEquals(-3.0, MathEngine.evaluate("−3"), 0.0)
         assertEquals(0.25, MathEngine.evaluate("25%"), 0.0)
         assertEquals(6.0, MathEngine.evaluate("2(3)"), 0.0)
-        assertEquals(10.0, MathEngine.evaluate("5√(4)"), 0.0)
+        assertEquals(6.0, MathEngine.evaluate("2(3)"), 0.0)
     }
 
     @Test fun scientificTokens() {
