@@ -54,9 +54,18 @@ object MathEngine {
         return BigDecimal.valueOf(value).round(MathContext(12, RoundingMode.HALF_UP)).toDouble()
     }
 
+    private fun canEndValue(token: Token?): Boolean =
+        token is Token.Number || token == Token.RightParen || token == Token.Percent
+
+    private fun needsImplicitMultiply(previous: Token?, next: Token): Boolean {
+        val startsValue = next is Token.Number || next == Token.LeftParen ||
+            (next is Token.Unary && next.value == UnaryKind.SQRT)
+        return canEndValue(previous) && startsValue
+    }
+
     private fun tokenize(source: String): List<Token> {
         val text = source.replace("×", "*").replace("÷", "/").replace("−", "-")
-            .replace("π", Math.PI.toString()).filterNot(Char::isWhitespace)
+            .filterNot(Char::isWhitespace)
         val result = mutableListOf<Token>()
         var i = 0
         while (i < text.length) {
@@ -71,13 +80,24 @@ object MathEngine {
                     }
                     val raw = text.substring(start, i)
                     require(raw != ".") { "數字格式錯誤" }
-                    result += Token.Number(raw.toDouble())
+                    val next = Token.Number(raw.toDouble())
+                    if (needsImplicitMultiply(result.lastOrNull(), next)) result += Token.Operator('*')
+                    result += next
                 }
-                c == '√' -> { result += Token.Unary(UnaryKind.SQRT); i++ }
+                c == 'π' -> {
+                    val next = Token.Number(Math.PI)
+                    if (needsImplicitMultiply(result.lastOrNull(), next)) result += Token.Operator('*')
+                    result += next
+                    i++
+                }
+                c == '√' -> {
+                    val next = Token.Unary(UnaryKind.SQRT)
+                    if (needsImplicitMultiply(result.lastOrNull(), next)) result += Token.Operator('*')
+                    result += next
+                    i++
+                }
                 c == '(' -> {
-                    if (result.lastOrNull() is Token.Number || result.lastOrNull() == Token.RightParen || result.lastOrNull() == Token.Percent) {
-                        result += Token.Operator('*')
-                    }
+                    if (needsImplicitMultiply(result.lastOrNull(), Token.LeftParen)) result += Token.Operator('*')
                     result += Token.LeftParen
                     i++
                 }

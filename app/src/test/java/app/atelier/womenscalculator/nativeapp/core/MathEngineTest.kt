@@ -15,13 +15,20 @@ class MathEngineTest {
         assertEquals(-3.0, MathEngine.evaluate("−3"), 0.0)
         assertEquals(0.25, MathEngine.evaluate("25%"), 0.0)
         assertEquals(6.0, MathEngine.evaluate("2(3)"), 0.0)
-        assertEquals(6.0, MathEngine.evaluate("2(3)"), 0.0)
+        assertEquals(6.0, MathEngine.evaluate("(2)(3)"), 0.0)
+        assertEquals(6.0, MathEngine.evaluate("2√(9)"), 0.0)
+    }
+
+    @Test fun piIsAValueAndSupportsImplicitMultiplication() {
+        assertEquals(Math.PI, MathEngine.evaluate("π"), 1e-11)
+        assertEquals(Math.PI * 2.0, MathEngine.evaluate("2π"), 1e-11)
+        assertEquals(Math.PI * 2.0, MathEngine.evaluate("π2"), 1e-11)
+        assertEquals(Math.PI * Math.PI, MathEngine.evaluate("ππ"), 1e-10)
     }
 
     @Test fun scientificTokens() {
         assertEquals(9.0, MathEngine.evaluate("√(81)"), 0.0)
         assertEquals(9.0, MathEngine.evaluate("3^2"), 0.0)
-        assertEquals(Math.PI, MathEngine.evaluate("π"), 1e-11)
     }
 
     @Test fun formattingAndErrors() {
