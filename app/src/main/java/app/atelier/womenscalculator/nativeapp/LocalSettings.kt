@@ -19,22 +19,33 @@ import androidx.compose.runtime.snapshotFlow
 private val Context.localSettingsStore by preferencesDataStore(name = "womens_calculator_settings")
 
 @Composable
-fun rememberLocalString(key: String, initialValue: String): MutableState<String> {
+fun rememberLocalString(key: String, initialValue: String): MutableState<String> =
+    rememberLocalStringWithReady(key, initialValue).first
+
+@Composable
+fun rememberLocalStringWithReady(
+    key: String,
+    initialValue: String
+): Pair<MutableState<String>, MutableState<Boolean>> {
     val context = LocalContext.current.applicationContext
     val preferenceKey = remember(key) { stringPreferencesKey(key) }
     val state = remember(key) { mutableStateOf(initialValue) }
+    val ready = remember(key) { mutableStateOf(false) }
 
     androidx.compose.runtime.LaunchedEffect(context, key) {
         var userEdited = false
         val persistenceJob = launch(start = CoroutineStart.UNDISPATCHED) {
             snapshotFlow { state.value }.drop(1).collectLatest { value ->
                 userEdited = true
-                context.localSettingsStore.edit { preferences -> preferences[preferenceKey] = value }
+                context.localSettingsStore.edit { preferences ->
+                    preferences[preferenceKey] = value
+                }
             }
         }
         val saved = context.localSettingsStore.data.first()[preferenceKey]
         if (saved != null && !userEdited) state.value = saved
+        ready.value = true
         persistenceJob.join()
     }
-    return state
+    return state to ready
 }
