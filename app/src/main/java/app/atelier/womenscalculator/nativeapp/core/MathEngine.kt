@@ -75,7 +75,7 @@ object MathEngine {
                     val start = i
                     var dots = 0
                     while (i < text.length && (text[i].isDigit() || text[i] == '.')) {
-                        if (text[i] == '.' && ++dots > 1) error("數字格式錯誤")
+                        if (text[i] == '.' && ++dots > 1) throw IllegalArgumentException("數字格式錯誤")
                         i++
                     }
                     if (i < text.length && (text[i] == 'e' || text[i] == 'E')) {
@@ -121,7 +121,7 @@ object MathEngine {
                     } else result += Token.Operator(c)
                     i++
                 }
-                else -> error("不支援的符號: $c")
+                else -> throw IllegalArgumentException("不支援的符號: $c")
             }
         }
         return result
@@ -199,8 +199,8 @@ object MathEngine {
                 take()
                 value
             }
-            null -> error("算式尚未完整")
-            else -> error("算式格式錯誤")
+            null -> throw IllegalArgumentException("算式尚未完整")
+            else -> throw IllegalArgumentException("算式格式錯誤")
         }
     }
 }
