@@ -65,11 +65,11 @@ private fun CurrencyScreen() {
     var snapshot by remember { mutableStateOf(RateSnapshot(ExchangeRateMath.fallback, "離線預設基準", 0L, RateSource.FALLBACK)) }
     var warning by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
-    var amount by remember { mutableStateOf("100") }
-    var from by remember { mutableStateOf("USD") }
-    var to by remember { mutableStateOf("JPY") }
+    var amount by rememberLocalString("fx_amount", "100")
+    var from by rememberLocalString("fx_from", "USD")
+    var to by rememberLocalString("fx_to", "JPY")
     var customEnabled by remember { mutableStateOf(false) }
-    var customRate by remember { mutableStateOf("") }
+    var customRate by rememberLocalString("fx_custom_rate", "")
     fun refresh() {
         scope.launch {
             loading = true
@@ -134,16 +134,16 @@ private fun money(value: Double, code: String): String {
 
 @Composable
 private fun ShoppingScreen() {
-    var currency by remember { mutableStateOf("USD") }
-    var price by remember { mutableStateOf("120") }
-    var discount by remember { mutableStateOf("20") }
-    var tax by remember { mutableStateOf("0") }
-    var threshold by remember { mutableStateOf("") }
-    var rebate by remember { mutableStateOf("") }
-    var bill by remember { mutableStateOf("96") }
-    var billTax by remember { mutableStateOf("0") }
-    var tip by remember { mutableStateOf("15") }
-    var people by remember { mutableStateOf("4") }
+    var currency by rememberLocalString("shop_currency", "USD")
+    var price by rememberLocalString("shop_price", "120")
+    var discount by rememberLocalString("shop_discount", "20")
+    var tax by rememberLocalString("shop_tax", "0")
+    var threshold by rememberLocalString("shop_threshold", "")
+    var rebate by rememberLocalString("shop_rebate", "")
+    var bill by rememberLocalString("split_bill", "96")
+    var billTax by rememberLocalString("split_tax", "0")
+    var tip by rememberLocalString("split_tip", "15")
+    var people by rememberLocalString("split_people", "4")
     var rounding by remember { mutableStateOf(SplitRounding.EXACT) }
     val meta = CurrencyCatalog.get(currency)
     val d = ShoppingMath.discount(price.toDoubleOrNull() ?: 0.0, discount.toDoubleOrNull() ?: 0.0, tax.toDoubleOrNull() ?: 0.0, threshold.toDoubleOrNull() ?: 0.0, rebate.toDoubleOrNull() ?: 0.0)
@@ -185,7 +185,7 @@ private fun ShoppingScreen() {
 
 @Composable
 private fun CycleScreen() {
-    var lastStart by remember { mutableStateOf(LocalDate.now().minusDays(12).toString()) }
+    var lastStart by rememberLocalString("cycle_last_start", LocalDate.now().minusDays(12).toString())
     var cycle by remember { mutableIntStateOf(28) }
     var period by remember { mutableIntStateOf(5) }
     val date = runCatching { LocalDate.parse(lastStart) }.getOrDefault(LocalDate.now())
@@ -231,14 +231,14 @@ private fun StepperRow(title: String, value: Int, suffix: String, min: Int, max:
 
 @Composable
 private fun WellnessScreen() {
-    var height by remember { mutableStateOf("162") }
-    var weight by remember { mutableStateOf("52") }
-    var age by remember { mutableStateOf("27") }
+    var height by rememberLocalString("wellness_height", "162")
+    var weight by rememberLocalString("wellness_weight", "52")
+    var age by rememberLocalString("wellness_age", "27")
     var activity by remember { mutableFloatStateOf(1.375f) }
     var water by remember { mutableIntStateOf(0) }
-    var ml by remember { mutableStateOf("50") }
-    var oz by remember { mutableStateOf("1.69") }
-    var shoe by remember { mutableStateOf("23.5") }
+    var ml by rememberLocalString("wellness_ml", "50")
+    var oz by rememberLocalString("wellness_oz", "1.69")
+    var shoe by rememberLocalString("wellness_shoe", "23.5")
     val metrics = WellnessMath.calculate(height.toDoubleOrNull() ?: 160.0, weight.toDoubleOrNull() ?: 50.0, age.toIntOrNull() ?: 26, activity.toDouble())
     val bmiLabel = when { metrics.bmi < 18.5 -> "體重偏輕"; metrics.bmi < 24 -> "標準範圍"; metrics.bmi < 27 -> "微幅過重"; else -> "體重過重" }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {

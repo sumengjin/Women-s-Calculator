@@ -1,0 +1,34 @@
+package app.atelier.womenscalculator.nativeapp
+
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.snapshotFlow
+
+private val Context.localSettingsStore by preferencesDataStore(name = "womens_calculator_settings")
+
+@Composable
+fun rememberLocalString(key: String, initialValue: String): MutableState<String> {
+    val context = LocalContext.current.applicationContext
+    val preferenceKey = remember(key) { stringPreferencesKey(key) }
+    val state = remember(key) { mutableStateOf(initialValue) }
+
+    androidx.compose.runtime.LaunchedEffect(context, key) {
+        val saved = context.localSettingsStore.data.first()[preferenceKey]
+        if (saved != null) state.value = saved
+        snapshotFlow { state.value }.drop(1).collectLatest { value ->
+            context.localSettingsStore.edit { preferences -> preferences[preferenceKey] = value }
+        }
+    }
+    return state
+}

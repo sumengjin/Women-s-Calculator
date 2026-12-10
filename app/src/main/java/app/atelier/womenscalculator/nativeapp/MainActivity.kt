@@ -40,9 +40,9 @@ private data class HistoryEntry(val expression: String, val result: String, val 
 
 @Composable
 private fun WomensCalculatorApp() {
-    var selected by remember { mutableStateOf("計算器") }
-    var expression by remember { mutableStateOf("") }
-    var result by remember { mutableStateOf("0") }
+    var selected by rememberLocalString("active_tab", "計算器")
+    var expression by rememberLocalString("calculator_expression", "")
+    var result by rememberLocalString("calculator_result", "0")
     var evaluated by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var scientific by remember { mutableStateOf(false) }
