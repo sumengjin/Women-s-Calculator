@@ -16,6 +16,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -40,17 +42,17 @@ private val Canvas = Color(0xFFFAF7F5)
 private val Ink = Color(0xFF2A1F23)
 private val Muted = Color(0xFF8C777E)
 
-private data class HistoryEntry(val expression: String, val result: String, val time: Long = System.currentTimeMillis())
+private data class HistoryEntry(val expression: String, val result: String, val note: String = "", val time: Long = System.currentTimeMillis())
 
 private fun historyToJson(items: List<HistoryEntry>): String = JSONArray().apply {
-    items.take(50).forEach { put(JSONObject().put("expression", it.expression).put("result", it.result).put("time", it.time)) }
+    items.take(50).forEach { put(JSONObject().put("expression", it.expression).put("result", it.result).put("note", it.note).put("time", it.time)) }
 }.toString()
 
 private fun historyFromJson(raw: String): List<HistoryEntry> = runCatching {
     val array = JSONArray(raw)
     (0 until array.length()).mapNotNull { index ->
         val item = array.optJSONObject(index) ?: return@mapNotNull null
-        HistoryEntry(item.optString("expression"), item.optString("result"), item.optLong("time"))
+        HistoryEntry(item.optString("expression"), item.optString("result"), item.optString("note"), item.optLong("time"))
     }.take(50)
 }.getOrDefault(emptyList())
 
@@ -115,7 +117,11 @@ private fun WomensCalculatorApp() {
                     Modifier.padding(padding), expression, result, evaluated, error, scientific,
                     onExpression = { expression = it }, onResult = { result = it },
                     onEvaluated = { evaluated = it }, onError = { error = it },
-                    onScientific = { scientificRaw = it.toString() }, onHistory = { entry ->
+                    onScientific = { scientificRaw = it.toString() }, onHistoryChanged = { updated ->
+                        history.clear()
+                        history.addAll(updated.take(50))
+                        historyJson = historyToJson(history)
+                    }, onHistory = { entry ->
                         history.add(0, entry)
                         while (history.size > 50) history.removeAt(history.lastIndex)
                         historyJson = historyToJson(history)
@@ -123,7 +129,13 @@ private fun WomensCalculatorApp() {
                     onSound = { soundEnabledRaw = (!soundEnabled).toString() }
                 )
             } else {
-                Box(Modifier.padding(padding)) { FeatureScreen(selected) }
+                Box(Modifier.padding(padding)) {
+                    FeatureScreen(selected) { expressionText, resultText, note ->
+                        history.add(0, HistoryEntry(expressionText, resultText, note))
+                        while (history.size > 50) history.removeAt(history.lastIndex)
+                        historyJson = historyToJson(history)
+                    }
+                }
             }
         }
     }
@@ -134,8 +146,9 @@ private fun CalculatorScreen(
     modifier: Modifier, expression: String, result: String, evaluated: Boolean, error: String?,
     scientific: Boolean, onExpression: (String) -> Unit, onResult: (String) -> Unit,
     onEvaluated: (Boolean) -> Unit, onError: (String?) -> Unit, onScientific: (Boolean) -> Unit,
-    onHistory: (HistoryEntry) -> Unit, history: List<HistoryEntry>, soundEnabled: Boolean, onSound: () -> Unit
+    onHistory: (HistoryEntry) -> Unit, onHistoryChanged: (List<HistoryEntry>) -> Unit, history: List<HistoryEntry>, soundEnabled: Boolean, onSound: () -> Unit
 ) {
+    val clipboard = LocalClipboardManager.current
     val preview = if (!evaluated) MathEngine.preview(expression) else null
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
         Surface(Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
@@ -151,18 +164,29 @@ private fun CalculatorScreen(
                     Spacer(Modifier.height(28.dp))
                     Text(expression.ifBlank { "0" }, Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp, textAlign = TextAlign.End, fontFamily = FontFamily.Monospace)
                     Spacer(Modifier.height(12.dp))
-                    Text(error ?: preview ?: result, Modifier.fillMaxWidth(), color = if (error != null) Rose else Muted, fontSize = 34.sp, textAlign = TextAlign.End, fontWeight = FontWeight.Medium, fontFamily = FontFamily.Monospace)
+                    Text(error ?: preview ?: result, Modifier.fillMaxWidth(), color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 34.sp, textAlign = TextAlign.End, fontWeight = FontWeight.Medium, fontFamily = FontFamily.Monospace)
                 }
                 if (history.isNotEmpty()) {
-                    Divider(color = Color(0xFFE9DFE0))
-                    Text("最近紀錄", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
-                    LazyColumn(Modifier.heightIn(max = 84.dp)) {
-                        items(history.take(3)) { item ->
-                            Row(Modifier.fillMaxWidth().clickable {
-                                onExpression(item.expression); onResult(item.result); onEvaluated(true); onError(null)
-                            }.padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(item.expression, color = Muted, fontSize = 12.sp, maxLines = 1)
-                                Text(item.result, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("計算紀錄（最多 50 筆）", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                        Row {
+                            TextButton(onClick = { clipboard.setText(AnnotatedString(history.joinToString("\n") { it.expression + " = " + it.result })) }) { Text("複製全部") }
+                            TextButton(onClick = { onHistoryChanged(emptyList()) }) { Text("清除") }
+                        }
+                    }
+                    LazyColumn(Modifier.heightIn(max = 168.dp)) {
+                        items(history, key = { it.time }) { item ->
+                            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f).clickable { onExpression(item.expression); onResult(item.result); onEvaluated(true); onError(null) }) {
+                                        Text(item.expression, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, maxLines = 1)
+                                        Text("= " + item.result, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    TextButton(onClick = { clipboard.setText(AnnotatedString(MathEngine.stripCommas(item.result))) }) { Text("複製") }
+                                    TextButton(onClick = { onHistoryChanged(history.filterNot { it.time == item.time }) }) { Text("刪除") }
+                                }
+                                OutlinedTextField(value = item.note, onValueChange = { note -> onHistoryChanged(history.map { if (it.time == item.time) it.copy(note = note) else it }) }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("新增備忘") }, singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -194,7 +218,7 @@ private fun CalculatorScreen(
                     val value = MathEngine.evaluate(expression)
                     val formatted = MathEngine.format(value)
                     onResult(formatted); onExpression(expression); onEvaluated(true)
-                    onHistory(HistoryEntry(expression, formatted))
+                    if (!expression.matches(Regex("[0-9.]+"))) onHistory(HistoryEntry(expression, formatted))
                 }.onFailure { onError(it.message ?: "計算錯誤") }
                 "+", "−", "×", "÷" -> {
                     val source = if (evaluated) MathEngine.stripCommas(result) else expression
