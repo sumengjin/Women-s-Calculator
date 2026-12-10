@@ -58,7 +58,7 @@ class MathEngineTest {
     @Test fun precisionAndScientificFormattingMatchLegacy() {
         assertEquals(0.3, MathEngine.evaluate("0.1+0.2"), 0.0)
         assertEquals("1e+12", MathEngine.format(1.0e12))
-        assertEquals("1e-8", MathEngine.format(1.0e-8))
+        assertEquals("1e-10", MathEngine.format(1.0e-10))
         assertEquals("0", MathEngine.format(1.0e-15))
     }
 }
