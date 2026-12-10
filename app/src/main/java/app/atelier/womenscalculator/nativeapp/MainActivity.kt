@@ -169,7 +169,14 @@ private fun CalculatorScreen(
         onError(null)
         when (key) {
             "AC" -> { onExpression(""); onResult("0"); onEvaluated(false) }
-            "⌫" -> { if (evaluated) { onExpression(""); onResult("0"); onEvaluated(false) } else onExpression(expression.dropLast(1)) }
+            "⌫" -> {
+                if (evaluated) { onExpression(""); onResult("0"); onEvaluated(false) }
+                else {
+                    val nextExpression = expression.dropLast(1)
+                    onExpression(nextExpression)
+                    if (nextExpression.isEmpty()) onResult("0")
+                }
+            }
             "±" -> {
                 if (evaluated) {
                     val current = MathEngine.stripCommas(result)
@@ -188,7 +195,7 @@ private fun CalculatorScreen(
                     onEvaluated(false)
                 }
             }
-                        "%" -> {
+            "%" -> {
                 if (evaluated) {
                     val nextExpression = MathEngine.stripCommas(result) + "%"
                     runCatching {
