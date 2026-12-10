@@ -15,7 +15,7 @@ class FeatureCalculationsTest {
   assertEquals("100", CurrencyCatalog.formatAmount(100.4, "JPY"))
   assertEquals("0", CurrencyCatalog.formatAmount(Double.POSITIVE_INFINITY, "USD"))
  }
- @Test fun shoppingDiscountTaxAndSplit() { assertEquals(88.0,ShoppingMath.discount(100.0,20.0,10.0).finalPrice,.0001); assertEquals(20.0,ShoppingMath.discount(100.0,20.0,10.0).effectiveDiscountPercent,.0001); assertEquals(30.0,ShoppingMath.split(100.0,10.0,10.0,4,SplitRounding.EXACT),.0001) }
+ @Test fun shoppingDiscountTaxAndSplit() { assertEquals(88.0,ShoppingMath.discount(100.0,20.0,10.0).finalPrice,.0001); assertEquals(12.0,ShoppingMath.discount(100.0,20.0,10.0).effectiveDiscountPercent,.0001); assertEquals(30.0,ShoppingMath.split(100.0,10.0,10.0,4,SplitRounding.EXACT),.0001) }
  @Test fun shoppingThresholdAndTaxRefundAreAppliedAfterDiscount() {
   val threshold = ShoppingMath.discount(250.0, 20.0, 0.0, 100.0, 10.0)
   assertEquals(200.0, threshold.discounted, .0001)
@@ -23,6 +23,14 @@ class FeatureCalculationsTest {
   assertEquals(180.0, threshold.finalPrice, .0001)
   val refund = ShoppingMath.discount(100.0, 0.0, -8.0)
   assertEquals(92.0, refund.finalPrice, .0001)
+ }
+ @Test fun shoppingEffectiveDiscountIncludesTaxAndTaxRefund() {
+  val taxed = ShoppingMath.discount(100.0, 20.0, 10.0)
+  assertEquals(88.0, taxed.finalPrice, .0001)
+  assertEquals(12.0, taxed.effectiveDiscountPercent, .0001)
+  val refunded = ShoppingMath.discount(100.0, 20.0, -10.0)
+  assertEquals(72.0, refunded.finalPrice, .0001)
+  assertEquals(28.0, refunded.effectiveDiscountPercent, .0001)
  }
  @Test fun splitTaxAndTipCannotBecomeNegativeRefunds() {
   assertEquals(50.0, ShoppingMath.split(100.0, -10.0, -5.0, 2, SplitRounding.EXACT), .0001)

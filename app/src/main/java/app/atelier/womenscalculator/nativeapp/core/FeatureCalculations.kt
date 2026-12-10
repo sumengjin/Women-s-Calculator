@@ -54,7 +54,7 @@ object ShoppingMath {
         val afterRebate = max(0.0, discounted - rebate)
         val tax = afterRebate * taxPercent / 100.0
         val final = max(0.0, afterRebate + tax)
-        return DiscountResult(discounted, rebate, tax, final, max(0.0, price - afterRebate), if (price > 0) max(0.0, (1.0 - afterRebate / price) * 100.0) else 0.0)
+        return DiscountResult(discounted, rebate, tax, final, max(0.0, price - afterRebate), if (price > 0) max(0.0, (1.0 - final / price) * 100.0) else 0.0)
     }
     fun split(amount: Double, taxPercent: Double, tipPercent: Double, people: Int, rounding: SplitRounding): Double {
         val total = max(0.0, amount) * (1.0 + max(0.0, taxPercent) / 100.0 + max(0.0, tipPercent) / 100.0)
