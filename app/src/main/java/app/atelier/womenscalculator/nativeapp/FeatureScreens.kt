@@ -2,6 +2,7 @@ package app.atelier.womenscalculator.nativeapp
 
 import android.app.DatePickerDialog
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -155,7 +156,7 @@ private fun CurrencyScreen(onSaveToHistory: (String, String, String) -> Unit) {
                             Text("1 $from = ${money(ExchangeRateMath.rate(snapshot, from, code), code)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (code == to) Text("目前目標幣別", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
                         }
-                        Text("${meta.symbol} ${money(ExchangeRateMath.convert(value, snapshot, from, code), code)", color = if (code == to) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                        Text("${meta.symbol} ${money(ExchangeRateMath.convert(value, snapshot, from, code), code)}", color = if (code == to) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                     }
                     HorizontalDivider()
                 }
