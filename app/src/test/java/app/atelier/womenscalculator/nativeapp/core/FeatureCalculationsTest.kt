@@ -102,4 +102,14 @@ class FeatureCalculationsTest {
   assertEquals(100, WaterIntakeLog.amount(updated, today))
  }
 
+
+ @Test fun waterLogPreservesFutureEntriesWhenSystemDateMovesBack() {
+  val earlier = LocalDate.parse("2026-12-09")
+  val later = earlier.plusDays(2)
+  val existing = WaterIntakeLog.add("", later, 750)
+  val updated = WaterIntakeLog.add(existing, earlier, 250)
+  assertEquals(250, WaterIntakeLog.amount(updated, earlier))
+  assertEquals(750, WaterIntakeLog.amount(updated, later))
+ }
+
 }
