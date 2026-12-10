@@ -59,9 +59,9 @@ private val Canvas = Color(0xFFFAF7F5)
 private val Ink = Color(0xFF2A1F23)
 private val Muted = Color(0xFF8C777E)
 
-private fun playCalculatorKeySound(key: String, enabled: Boolean) {
+private fun playCalculatorKeySound(key: String, enabled: Boolean, kindOverride: String? = null) {
     if (!enabled) return
-    val kind = when (key) {
+    val kind = kindOverride ?: when (key) {
         "AC", "⌫" -> "clear"
         "=" -> "equal"
         "+", "−", "×", "÷", "%", "±", "(", ")", "√(", "π", "x²", "1/x" -> "op"
@@ -258,6 +258,7 @@ private fun CalculatorScreen(
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     val basicKeyHandler: (String) -> Unit = { key ->
         onError(null)
+        if (key != "=") playCalculatorKeySound(key, soundEnabled)
         when (key) {
             "AC" -> { onExpression(""); onResult("0"); onEvaluated(false) }
             "⌫" -> {
@@ -304,7 +305,11 @@ private fun CalculatorScreen(
                 val formatted = MathEngine.format(value)
                 onResult(formatted); onExpression(expression); onEvaluated(true)
                 if (!expression.matches(Regex("[0-9.]+"))) onHistory(HistoryEntry(expression, formatted))
-            }.onFailure { onError(it.message ?: "計算錯誤") }
+                playCalculatorKeySound(key, soundEnabled, "equal")
+            }.onFailure {
+                playCalculatorKeySound(key, soundEnabled, "clear")
+                onError(it.message ?: "計算錯誤")
+            }
             "+", "−", "×", "÷" -> {
                 val source = if (evaluated) MathEngine.stripCommas(result) else expression
                 val nextExpression = when {
@@ -361,7 +366,7 @@ private fun CalculatorScreen(
                         else -> null
                     }
                 }
-                if (key == null) false else { playCalculatorKeySound(key, soundEnabled); basicKeyHandler(key); true }
+                if (key == null) false else { basicKeyHandler(key); true }
             }
         }
         .focusable()
@@ -421,7 +426,8 @@ private fun CalculatorScreen(
         Spacer(Modifier.height(12.dp))
         if (scientific) {
             val sci = listOf("(", ")", "√(", "π", "x²", "1/x", "%", "⌫")
-            KeyGrid(sci, 4, Modifier.height(52.dp), soundEnabled = soundEnabled) { key ->
+            KeyGrid(sci, 4, Modifier.height(52.dp)) { key ->
+                playCalculatorKeySound(key, soundEnabled)
                 onError(null)
                 when (key) {
                     "⌫", "%" -> basicKeyHandler(key)
@@ -453,12 +459,12 @@ private fun CalculatorScreen(
             Spacer(Modifier.height(7.dp))
         }
         val keys = listOf("AC", "±", "%", "÷", "7", "8", "9", "×", "4", "5", "6", "−", "1", "2", "3", "+", "0", ".", "⌫", "=")
-        KeyGrid(keys, 4, Modifier.weight(1f), soundEnabled = soundEnabled, onKey = basicKeyHandler)
+        KeyGrid(keys, 4, Modifier.weight(1f), onKey = basicKeyHandler)
     }
 }
 
 @Composable
-private fun KeyGrid(keys: List<String>, columns: Int, modifier: Modifier = Modifier, soundEnabled: Boolean = true, onKey: (String) -> Unit) {
+private fun KeyGrid(keys: List<String>, columns: Int, modifier: Modifier = Modifier, onKey: (String) -> Unit) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         keys.chunked(columns).forEach { row ->
             Row(Modifier.weight(1f, fill = true), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -466,7 +472,7 @@ private fun KeyGrid(keys: List<String>, columns: Int, modifier: Modifier = Modif
                     val utility = key in listOf("AC", "±", "%", "⌫", "(", ")")
                     val operator = key in listOf("÷", "×", "−", "+", "=")
                     Surface(
-                        Modifier.weight(1f).fillMaxHeight().clickable { playCalculatorKeySound(key, soundEnabled); onKey(key) },
+                        Modifier.weight(1f).fillMaxHeight().clickable { onKey(key) },
                         shape = RoundedCornerShape(17.dp),
                         color = when { key == "=" -> MaterialTheme.colorScheme.primary; operator -> MaterialTheme.colorScheme.surfaceVariant; utility -> MaterialTheme.colorScheme.surfaceVariant; else -> MaterialTheme.colorScheme.surface }
                     ) {
