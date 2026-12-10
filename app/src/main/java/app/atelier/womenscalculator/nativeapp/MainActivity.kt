@@ -174,7 +174,7 @@ private fun CalculatorScreen(
                 if (evaluated) {
                     val current = MathEngine.stripCommas(result)
                     val numeric = current.toDoubleOrNull()
-                    if (numeric != null) {
+                    if (numeric != null && numeric != 0.0) {
                         onExpression(if (numeric < 0) current.removePrefix("-") else "−($current)")
                         onResult(MathEngine.format(-numeric))
                         onEvaluated(true)
@@ -188,7 +188,19 @@ private fun CalculatorScreen(
                     onEvaluated(false)
                 }
             }
-            "%" -> { onExpression((if (evaluated) MathEngine.stripCommas(result) else expression) + "%"); onEvaluated(false) }
+                        "%" -> {
+                if (evaluated) {
+                    val nextExpression = MathEngine.stripCommas(result) + "%"
+                    runCatching {
+                        val formatted = MathEngine.format(MathEngine.evaluate(nextExpression))
+                        onExpression(nextExpression); onResult(formatted); onEvaluated(true)
+                        onHistory(HistoryEntry(nextExpression, formatted))
+                    }.onFailure { onError(it.message ?: "計算錯誤") }
+                } else if (expression.lastOrNull()?.let { it.isDigit() || it == ')' || it == '%' || it == 'π' } == true) {
+                    onExpression(expression + "%")
+                    onEvaluated(false)
+                }
+            }
             "=" -> runCatching {
                 val value = MathEngine.evaluate(expression)
                 val formatted = MathEngine.format(value)
