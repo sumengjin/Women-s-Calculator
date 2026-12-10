@@ -24,14 +24,14 @@ import androidx.compose.ui.unit.dp
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { Women'sCalculatorApp() }
+        setContent { WomensCalculatorApp() }
     }
 }
 
 private data class Feature(val title: String, val subtitle: String)
 
 @Composable
-private fun Women'sCalculatorApp() {
+private fun WomensCalculatorApp() {
     val features = listOf(
         Feature("計算器", "日常與科學計算"),
         Feature("購物分帳", "折扣、稅金、小費與分攤"),
