@@ -69,4 +69,37 @@ class FeatureCalculationsTest {
   assertEquals(38, WellnessMath.shoeEu(23.5))
   assertEquals(5.5, WellnessMath.shoeUsWomen(23.5), .0001)
  }
+
+ @Test fun waterLogUpgradesLegacySingleDayValue() {
+  val date = LocalDate.parse("2026-12-10")
+  assertEquals(750, WaterIntakeLog.amount("2026-12-10|750", date))
+  assertEquals(0, WaterIntakeLog.amount("2026-12-10|750", date.plusDays(1)))
+ }
+ @Test fun waterLogKeepsEachDayAndAccumulatesIndependently() {
+  val first = LocalDate.parse("2026-12-09")
+  val second = first.plusDays(1)
+  val dayOne = WaterIntakeLog.add("", first, 500)
+  val bothDays = WaterIntakeLog.add(dayOne, second, 250)
+  val updated = WaterIntakeLog.add(bothDays, second, 500)
+  assertEquals(500, WaterIntakeLog.amount(updated, first))
+  assertEquals(750, WaterIntakeLog.amount(updated, second))
+ }
+ @Test fun waterLogClampsDecrementAndDailyMaximum() {
+  val date = LocalDate.parse("2026-12-10")
+  val negative = WaterIntakeLog.add("", date, -250)
+  assertEquals(0, WaterIntakeLog.amount(negative, date))
+  val capped = WaterIntakeLog.add("", date, Int.MAX_VALUE)
+  assertEquals(100000, WaterIntakeLog.amount(capped, date))
+ }
+ @Test fun waterLogDropsRecordsOutsideRollingYearAndInvalidEntries() {
+  val today = LocalDate.parse("2026-12-10")
+  val old = today.minusDays(365)
+  val recent = today.minusDays(1)
+  val raw = "$old=100;$recent=250;invalid=20;2026-12-10=not-a-number"
+  val updated = WaterIntakeLog.add(raw, today, 100)
+  assertEquals(0, WaterIntakeLog.amount(updated, old))
+  assertEquals(250, WaterIntakeLog.amount(updated, recent))
+  assertEquals(100, WaterIntakeLog.amount(updated, today))
+ }
+
 }
