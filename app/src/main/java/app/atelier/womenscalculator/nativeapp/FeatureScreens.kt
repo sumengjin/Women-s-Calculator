@@ -1,5 +1,6 @@
 package app.atelier.womenscalculator.nativeapp
 
+import android.app.DatePickerDialog
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,13 +65,15 @@ private fun CurrencyScreen() {
     val context = LocalContext.current
     val repository = remember(context) { ExchangeRateRepository(context) }
     val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
     var snapshot by remember { mutableStateOf(RateSnapshot(ExchangeRateMath.fallback, "離線預設基準", 0L, RateSource.FALLBACK)) }
     var warning by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     var amount by rememberLocalString("fx_amount", "100")
     var from by rememberLocalString("fx_from", "USD")
     var to by rememberLocalString("fx_to", "JPY")
-    var customEnabled by remember { mutableStateOf(false) }
+    var customEnabledRaw by rememberLocalString("fx_custom_enabled", "false")
+    val customEnabled = customEnabledRaw.toBoolean()
     var customRate by rememberLocalString("fx_custom_rate", "")
     fun refresh() {
         scope.launch {
@@ -100,17 +103,26 @@ private fun CurrencyScreen() {
                 NumberField("換算金額", amount, { amount = it })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     CurrencyPicker("來源", from) { from = it }
-                    Text("⇄")
+                    TextButton(onClick = {
+                        val oldFrom = from
+                        from = to
+                        to = oldFrom
+                        val rate = customRate.toDoubleOrNull()
+                        if (rate != null && rate > 0) customRate = (1.0 / rate).toString()
+                    }) { Text("⇄") }
                     CurrencyPicker("目標", to) { to = it }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(customEnabled, { customEnabled = it })
+                    Checkbox(customEnabled, { customEnabledRaw = it.toString() })
                     Text("使用自訂刷卡匯率")
                 }
                 if (customEnabled) NumberField("1 $from = ? $to", customRate, { customRate = it })
                 Text("${target.symbol} ${money(converted, to)}", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 Text(if (customEnabled && custom != null) "自訂匯率：1 $from = $custom $to" else "市場匯率：1 $from = ${money(marketRate, to)} $to", fontSize = 12.sp)
-                Button(onClick = { refresh() }, enabled = !loading, modifier = Modifier.fillMaxWidth()) { Text(if (loading) "更新中…" else "更新即時匯率") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { refresh() }, enabled = !loading, modifier = Modifier.weight(1f)) { Text(if (loading) "更新中…" else "更新即時匯率") }
+                    OutlinedButton(onClick = { clipboard.setText(AnnotatedString("$amount $from = ${money(converted, to)} $to")) }) { Text("複製") }
+                }
             }
         }
         item {
@@ -218,6 +230,7 @@ private fun ShoppingScreen() {
 
 @Composable
 private fun CycleScreen() {
+    val context = LocalContext.current
     var lastStart by rememberLocalString("cycle_last_start", LocalDate.now().minusDays(12).toString())
     var cycleText by rememberLocalString("cycle_length", "28")
     val cycle = cycleText.toIntOrNull()?.coerceIn(21, 45) ?: 28
@@ -229,7 +242,11 @@ private fun CycleScreen() {
         item {
             SectionCard("經期日曆推算") {
                 Text("資料僅保存在本機，不會上傳。日期格式 YYYY-MM-DD。", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(lastStart, { lastStart = it }, modifier = Modifier.fillMaxWidth(), label = { Text("最近一次經期開始日") }, singleLine = true)
+                OutlinedButton(onClick = {
+                    DatePickerDialog(context, { _, year, month, day ->
+                        lastStart = LocalDate.of(year, month + 1, day).toString()
+                    }, date.year, date.monthValue - 1, date.dayOfMonth).show()
+                }, modifier = Modifier.fillMaxWidth()) { Text("選擇最近一次經期開始日：$lastStart") }
                 StepperRow("平均週期長度", cycle, "天", 21, 45) { cycleText = it.toString() }
                 StepperRow("平均經期天數", period, "天", 2, 10) { periodText = it.toString() }
                 Text("目前第 ${estimate.cycleDay} 天 · ${estimate.phase}", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
@@ -292,6 +309,8 @@ private fun WellnessScreen() {
                     Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(activity == factor, { activityText = factor.toString() }); Text("$label（$factor）") }
                 }
                 Text("BMI：%.1f · %s".format(java.util.Locale.US, metrics.bmi, bmiLabel), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                val heightMeters = (height.toDoubleOrNull() ?: 160.0) / 100.0
+                Text("BMI 18.5–24 的參考體重：約 %.1f–%.1f kg".format(java.util.Locale.US, 18.5 * heightMeters * heightMeters, 24.0 * heightMeters * heightMeters), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("基礎代謝 BMR：${metrics.bmr} kcal／日")
                 Text("每日總消耗 TDEE：約 ${metrics.tdee} kcal／日")
                 Text("溫和熱量參考值：約 ${metrics.gentleCut} kcal／日")
