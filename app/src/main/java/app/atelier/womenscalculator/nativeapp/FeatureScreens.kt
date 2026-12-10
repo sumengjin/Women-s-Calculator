@@ -165,8 +165,8 @@ private fun CurrencyScreen(onSaveToHistory: (String, String, String) -> Unit) {
     }
 }
 
-private fun money(value: Double, code: String): String {
-    val decimals = CurrencyCatalog.get(code).decimals
+private fun money(value: Double, code: String, decimalsOverride: Int? = null): String {
+    val decimals = decimalsOverride ?: CurrencyCatalog.get(code).decimals
     return String.format(java.util.Locale.US, if (decimals == 0) "%,.0f" else "%,.2f", value)
 }
 
@@ -198,6 +198,7 @@ private fun ShoppingScreen(onSaveToHistory: (String, String, String) -> Unit) {
     val meta = CurrencyCatalog.get(currency)
     val d = ShoppingMath.discount(price.toDoubleOrNull() ?: 0.0, discount.toDoubleOrNull() ?: 0.0, tax.toDoubleOrNull() ?: 0.0, threshold.toDoubleOrNull() ?: 0.0, rebate.toDoubleOrNull() ?: 0.0)
     val splitMode = when (rounding) { "nearest" -> SplitRounding.NEAREST; "ceil" -> SplitRounding.ROUND_UP; else -> SplitRounding.EXACT }
+    val splitDecimals = if (rounding == "exact") billMeta.decimals else 0
     val split = ShoppingMath.split(bill.toDoubleOrNull() ?: 0.0, billTax.toDoubleOrNull() ?: 0.0, activeTip, people.toIntOrNull() ?: 1, splitMode)
     val fold = (100.0 - (discount.toDoubleOrNull() ?: 0.0)) / 10.0
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -251,7 +252,7 @@ private fun ShoppingScreen(onSaveToHistory: (String, String, String) -> Unit) {
                 if (tipRate == "-1") NumberField("自訂小費 %", customTip, { customTip = it })
                 NumberField("分攤人數", people, { people = it })
                 Text("每人應付", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("${billMeta.symbol} ${money(split, billCurrency)}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text("${billMeta.symbol} ${money(split, billCurrency, splitDecimals)}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 if (billCurrency != homeCurrency) Text("約合 ${homeMeta.symbol} ${money(ExchangeRateMath.convert(split, market, billCurrency, homeCurrency), homeCurrency)} $homeCurrency／人", fontSize = 13.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(rounding == "exact", { rounding = "exact" }, label = { Text("精確") })
@@ -259,11 +260,11 @@ private fun ShoppingScreen(onSaveToHistory: (String, String, String) -> Unit) {
                     FilterChip(rounding == "ceil", { rounding = "ceil" }, label = { Text("無條件進位") })
                 }
                 OutlinedButton(onClick = {
-                    onSaveToHistory("聚餐分帳 · $people 人 · $billCurrency", "${billMeta.symbol} ${money(split, billCurrency)}／人", "聚餐分帳")
+                    onSaveToHistory("聚餐分帳 · $people 人 · $billCurrency", "${billMeta.symbol} ${money(split, billCurrency, splitDecimals)}／人", "聚餐分帳")
                     val subtotal = bill.toDoubleOrNull() ?: 0.0
                     val taxValue = subtotal * (billTax.toDoubleOrNull() ?: 0.0) / 100.0
                     val tipValue = subtotal * activeTip / 100.0
-                    clipboard.setText(AnnotatedString("聚餐分帳明細 ($billCurrency)\n帳單小計：${money(subtotal, billCurrency)}\n稅金：${money(taxValue, billCurrency)}\n小費：${money(tipValue, billCurrency)}\n總計：${money(subtotal + taxValue + tipValue, billCurrency)}\n分攤人數：$people\n每人應付：${money(split, billCurrency)}"))
+                    clipboard.setText(AnnotatedString("聚餐分帳明細 ($billCurrency)\n帳單小計：${money(subtotal, billCurrency)}\n稅金：${money(taxValue, billCurrency)}\n小費：${money(tipValue, billCurrency)}\n總計：${money(subtotal + taxValue + tipValue, billCurrency)}\n分攤人數：$people\n每人應付：${money(split, billCurrency, splitDecimals)}"))
                 }, modifier = Modifier.fillMaxWidth()) { Text("複製分帳明細") }
             }
         }
