@@ -186,8 +186,10 @@ private fun ShoppingScreen() {
 @Composable
 private fun CycleScreen() {
     var lastStart by rememberLocalString("cycle_last_start", LocalDate.now().minusDays(12).toString())
-    var cycle by remember { mutableIntStateOf(28) }
-    var period by remember { mutableIntStateOf(5) }
+    var cycleText by rememberLocalString("cycle_length", "28")
+    val cycle = cycleText.toIntOrNull()?.coerceIn(21, 45) ?: 28
+    var periodText by rememberLocalString("cycle_period_length", "5")
+    val period = periodText.toIntOrNull()?.coerceIn(2, 10) ?: 5
     val date = runCatching { LocalDate.parse(lastStart) }.getOrDefault(LocalDate.now())
     val estimate = CycleMath.estimate(date, cycle, period)
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -195,8 +197,8 @@ private fun CycleScreen() {
             SectionCard("經期日曆推算") {
                 Text("資料僅保存在本機，不會上傳。日期格式 YYYY-MM-DD。", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(lastStart, { lastStart = it }, modifier = Modifier.fillMaxWidth(), label = { Text("最近一次經期開始日") }, singleLine = true)
-                StepperRow("平均週期長度", cycle, "天", 21, 45) { cycle = it }
-                StepperRow("平均經期天數", period, "天", 2, 10) { period = it }
+                StepperRow("平均週期長度", cycle, "天", 21, 45) { cycleText = it.toString() }
+                StepperRow("平均經期天數", period, "天", 2, 10) { periodText = it.toString() }
                 Text("目前第 ${estimate.cycleDay} 天 · ${estimate.phase}", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 Text(estimate.phaseTip)
                 Text("預計下次經期：${estimate.nextPeriod}（約 ${estimate.daysUntilNext} 天後）")
@@ -234,8 +236,11 @@ private fun WellnessScreen() {
     var height by rememberLocalString("wellness_height", "162")
     var weight by rememberLocalString("wellness_weight", "52")
     var age by rememberLocalString("wellness_age", "27")
-    var activity by remember { mutableFloatStateOf(1.375f) }
-    var water by remember { mutableIntStateOf(0) }
+    var activityText by rememberLocalString("wellness_activity", "1.375")
+    val activity = activityText.toFloatOrNull() ?: 1.375f
+    val todayKey = LocalDate.now().toString()
+    var waterRecord by rememberLocalString("wellness_water_daily", "$todayKey|0")
+    val water = if (waterRecord.substringBefore("|") == todayKey) waterRecord.substringAfter("|", "0").toIntOrNull() ?: 0 else 0
     var ml by rememberLocalString("wellness_ml", "50")
     var oz by rememberLocalString("wellness_oz", "1.69")
     var shoe by rememberLocalString("wellness_shoe", "23.5")
@@ -251,7 +256,7 @@ private fun WellnessScreen() {
                 }
                 Text("日常活動量")
                 listOf(1.2f to "久坐", 1.375f to "輕度", 1.55f to "中度", 1.725f to "高度").forEach { (factor, label) ->
-                    Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(activity == factor, { activity = factor }); Text("$label（$factor）") }
+                    Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(activity == factor, { activityText = factor.toString() }); Text("$label（$factor）") }
                 }
                 Text("BMI：%.1f · %s".format(java.util.Locale.US, metrics.bmi, bmiLabel), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 Text("基礎代謝 BMR：${metrics.bmr} kcal／日")
@@ -266,9 +271,9 @@ private fun WellnessScreen() {
                 LinearProgressIndicator(progress = { (water.toFloat() / metrics.waterTargetMl.coerceAtLeast(1)).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
                 Text("$water ml · ${(water * 100 / metrics.waterTargetMl.coerceAtLeast(1)).coerceAtMost(100)}%")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { water = (water - 250).coerceAtLeast(0) }) { Text("−250 ml") }
-                    Button(onClick = { water += 250 }) { Text("+250 ml") }
-                    OutlinedButton(onClick = { water = 0 }) { Text("歸零") }
+                    OutlinedButton(onClick = { waterRecord = "$todayKey|${(water - 250).coerceAtLeast(0)}" }) { Text("−250 ml") }
+                    Button(onClick = { waterRecord = "$todayKey|${water + 250}" }) { Text("+250 ml") }
+                    OutlinedButton(onClick = { waterRecord = "$todayKey|0" }) { Text("歸零") }
                 }
             }
         }
