@@ -9,7 +9,7 @@ android {
  namespace = "app.atelier.womenscalculator.nativeapp"
  compileSdk = 35
  defaultConfig {
-  applicationId = "app.atelier.womenscalculator.nativeapp"
+  applicationId = "com.sumengjin.womenscalculator"
   minSdk = 26
   targetSdk = 35
   versionCode = 1
