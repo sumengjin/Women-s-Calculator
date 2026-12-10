@@ -204,7 +204,11 @@ private fun ShoppingScreen(onSaveToHistory: (String, String, String) -> Unit) {
     val splitDecimals = if (rounding == "exact") billMeta.decimals else 0
     val peopleCount = (people.toIntOrNull() ?: 4).coerceIn(1, 30)
     val localTaxPercent = (billTax.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
-    val split = ShoppingMath.split(bill.toDoubleOrNull() ?: 0.0, localTaxPercent, activeTip, peopleCount, splitMode)
+    val billSubtotal = (bill.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+    val billTaxAmount = billSubtotal * localTaxPercent / 100.0
+    val billTipAmount = billSubtotal * activeTip / 100.0
+    val totalBill = billSubtotal + billTaxAmount + billTipAmount
+    val split = ShoppingMath.split(billSubtotal, localTaxPercent, activeTip, peopleCount, splitMode)
     val fold = (100.0 - (discount.toDoubleOrNull() ?: 0.0)) / 10.0
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
@@ -252,7 +256,7 @@ private fun ShoppingScreen(onSaveToHistory: (String, String, String) -> Unit) {
                 Text("最終應付", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("${meta.symbol} ${money(d.finalPrice, currency)}", fontSize = 28.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 if (currency != homeCurrency) Text("約合 ${homeMeta.symbol} ${money(ExchangeRateMath.convert(d.finalPrice, market, currency, homeCurrency), homeCurrency)} $homeCurrency", fontSize = 13.sp)
-                Text("相較原價節省 ${String.format(java.util.Locale.US, "%.1f", d.effectiveDiscountPercent)}%", fontSize = 12.sp)
+                Text("折扣省下：${meta.symbol} ${money(d.saved, currency)} · 實質總折扣約 ${String.format(java.util.Locale.US, "%.1f", d.effectiveDiscountPercent)}% OFF", fontSize = 12.sp)
                 OutlinedButton(onClick = {
                     onSaveToHistory("${meta.symbol}${money(price.toDoubleOrNull() ?: 0.0, currency)} · 折扣與稅務", "${meta.symbol} ${money(d.finalPrice, currency)}", "全球購物折扣")
                 }, enabled = (price.toDoubleOrNull() ?: 0.0) > 0) { Text("存入計算紀錄") }
@@ -288,12 +292,12 @@ private fun ShoppingScreen(onSaveToHistory: (String, String, String) -> Unit) {
                 }
                 OutlinedButton(onClick = {
                     onSaveToHistory("聚餐分帳 · $peopleCount 人 · $billCurrency", "${billMeta.symbol} ${money(split, billCurrency, splitDecimals)}／人", "聚餐分帳")
-                    val subtotal = (bill.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
-                    val taxValue = subtotal * localTaxPercent / 100.0
-                    val tipValue = subtotal * activeTip / 100.0
                     val homeEquivalent = if (billCurrency != homeCurrency) "\n約合 $homeCurrency：${homeMeta.symbol} ${money(ExchangeRateMath.convert(split, market, billCurrency, homeCurrency), homeCurrency)} / 人" else ""
-                    clipboard.setText(AnnotatedString("聚餐分帳明細 ($billCurrency)\n帳單小計：${money(subtotal, billCurrency)}\n稅金：${money(taxValue, billCurrency)}\n小費：${money(tipValue, billCurrency)}\n總計：${money(subtotal + taxValue + tipValue, billCurrency)}\n分攤人數：$peopleCount\n每人應付：${money(split, billCurrency, splitDecimals)}$homeEquivalent"))
+                    clipboard.setText(AnnotatedString("聚餐分帳明細 ($billCurrency)\n帳單小計：${money(billSubtotal, billCurrency)}\n稅金：${money(billTaxAmount, billCurrency)}\n小費：${money(billTipAmount, billCurrency)}\n總計：${money(totalBill, billCurrency)}\n分攤人數：$peopleCount\n每人應付：${money(split, billCurrency, splitDecimals)}$homeEquivalent"))
                 }, modifier = Modifier.fillMaxWidth()) { Text("複製分帳明細") }
+                Text("總計金額：${billMeta.symbol} ${money(totalBill, billCurrency)}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("小費 ${activeTip}%：${billMeta.symbol} ${money(billTipAmount, billCurrency)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (localTaxPercent > 0) Text("稅金 ${localTaxPercent}%：${billMeta.symbol} ${money(billTaxAmount, billCurrency)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
