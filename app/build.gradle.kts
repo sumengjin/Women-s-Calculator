@@ -14,9 +14,37 @@ android {
   versionName = "1.0.0-alpha01"
   testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
  }
+ // This project has its own signing key. Never commit the keystore or passwords.
+ // GitHub Actions secrets (or local environment variables) are read only when all
+ // three values are present. DROIDPY_KEY_PASSWORD is intentionally used for both
+ // storePassword and keyPassword, as configured for this project.
+ val signingKeyBase64 = System.getenv("SIGNING_KEY_BASE64")
+ val signingKeyAlias = System.getenv("DROIDPY_KEY_ALIAS")
+ val signingKeyPassword = System.getenv("DROIDPY_KEY_PASSWORD")
+ val hasReleaseSigning = listOf(signingKeyBase64, signingKeyAlias, signingKeyPassword).all { !it.isNullOrBlank() }
+
+ if (hasReleaseSigning) {
+  val signingDirectory = layout.buildDirectory.dir("secure-signing").get().asFile
+  val signingFile = signingDirectory.resolve("womens-calculator-release.jks")
+  signingDirectory.mkdirs()
+  signingFile.writeBytes(java.util.Base64.getDecoder().decode(signingKeyBase64))
+  signingConfigs {
+   create("release") {
+    storeFile = signingFile
+    storePassword = signingKeyPassword
+    keyAlias = signingKeyAlias
+    keyPassword = signingKeyPassword
+   }
+  }
+ }
+
  buildTypes {
   debug { applicationIdSuffix = ".debug" }
-  release { isMinifyEnabled = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro") }
+  release {
+   isMinifyEnabled = true
+   proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+   if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
+  }
  }
  buildFeatures { compose = true }
  compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
