@@ -8,7 +8,7 @@ class FeatureCalculationsTest {
   val s = RateSnapshot(mapOf("USD" to 1.0, "JPY" to 150.0), "today", 1L, RateSource.LIVE)
   org.junit.Assert.assertThrows(IllegalStateException::class.java) { ExchangeRateMath.rate(s, "USD", "XYZ") }
  }
- @Test fun shoppingDiscountTaxAndSplit() { assertEquals(88.0,ShoppingMath.discount(100.0,20.0,10.0).finalPrice,.0001); assertEquals(30.0,ShoppingMath.split(100.0,10.0,10.0,4,SplitRounding.EXACT),.0001) }
+ @Test fun shoppingDiscountTaxAndSplit() { assertEquals(88.0,ShoppingMath.discount(100.0,20.0,10.0).finalPrice,.0001); assertEquals(20.0,ShoppingMath.discount(100.0,20.0,10.0).effectiveDiscountPercent,.0001); assertEquals(30.0,ShoppingMath.split(100.0,10.0,10.0,4,SplitRounding.EXACT),.0001) }
  @Test fun shoppingThresholdAndTaxRefundAreAppliedAfterDiscount() {
   val threshold = ShoppingMath.discount(250.0, 20.0, 0.0, 100.0, 10.0)
   assertEquals(200.0, threshold.discounted, .0001)
