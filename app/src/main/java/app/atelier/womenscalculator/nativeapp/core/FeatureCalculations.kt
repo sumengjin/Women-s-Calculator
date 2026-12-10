@@ -68,8 +68,10 @@ data class CycleEstimate(val cycleDay: Int, val phase: String, val phaseTip: Str
 object CycleMath {
     fun estimate(lastStart: LocalDate, cycleLength: Int, periodLength: Int, today: LocalDate = LocalDate.now()): CycleEstimate {
         val cycle = cycleLength.coerceIn(21, 45); val period = periodLength.coerceIn(2, 10)
-        val diff = ChronoUnit.DAYS.between(lastStart, today); val index = if (diff >= 0) (diff / cycle).toInt() else 0
-        val currentStart = lastStart.plusDays(index.toLong() * cycle); val day = if (diff >= 0) (diff % cycle).toInt() + 1 else 1
+        val diff = ChronoUnit.DAYS.between(lastStart, today)
+        val index = if (diff >= 0) diff / cycle.toLong() else 0L
+        val currentStart = lastStart.plusDays(index * cycle.toLong())
+        val day = if (diff >= 0) (diff % cycle.toLong()).toInt() + 1 else 1
         val ovOffset = max(10, cycle - 14); val ov = currentStart.plusDays(ovOffset.toLong())
         val fertileStart = ov.minusDays(4); val fertileEnd = ov.plusDays(1)
         val (phase, tip) = when {
