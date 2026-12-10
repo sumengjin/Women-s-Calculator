@@ -7,6 +7,8 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+private fun finiteOrZero(value: Double): Double = if (value.isFinite()) value else 0.0
+
 data class CurrencyInfo(val code: String, val symbol: String, val name: String, val decimals: Int)
 object CurrencyCatalog {
     val all = listOf(
@@ -40,25 +42,37 @@ object ExchangeRateMath {
         val b = snapshot.rates[to] ?: fallback[to]
             ?: error("不支援的目標幣別：$to")
         require(a.isFinite() && a > 0 && b.isFinite() && b > 0) { "匯率資料無效" }
-        return b / a
+        val result = b / a
+        require(result.isFinite() && result > 0.0) { "匯率資料無效" }
+        return result
     }
-    fun convert(amount: Double, snapshot: RateSnapshot, from: String, to: String) = amount * rate(snapshot, from, to)
+    fun convert(amount: Double, snapshot: RateSnapshot, from: String, to: String): Double {
+        val converted = finiteOrZero(amount) * rate(snapshot, from, to)
+        return finiteOrZero(converted)
+    }
 }
 data class DiscountResult(val discounted: Double, val thresholdDeduction: Double, val taxAmount: Double, val finalPrice: Double, val saved: Double, val effectiveDiscountPercent: Double)
 object ShoppingMath {
     fun discount(original: Double, offPercent: Double, taxPercent: Double, thresholdAmount: Double = 0.0, thresholdDeduct: Double = 0.0): DiscountResult {
-        val price = max(0.0, original)
-        val discounted = price * (1.0 - offPercent.coerceIn(0.0, 100.0) / 100.0)
-        val times = if (thresholdAmount > 0 && thresholdDeduct > 0 && discounted >= thresholdAmount) kotlin.math.floor(discounted / thresholdAmount) else 0.0
-        val rebate = min(discounted, times * thresholdDeduct)
+        val price = max(0.0, finiteOrZero(original))
+        val discountRate = finiteOrZero(offPercent).coerceIn(0.0, 100.0)
+        val safeTaxPercent = finiteOrZero(taxPercent)
+        val safeThreshold = max(0.0, finiteOrZero(thresholdAmount))
+        val safeDeduction = max(0.0, finiteOrZero(thresholdDeduct))
+        val discounted = price * (1.0 - discountRate / 100.0)
+        val times = if (safeThreshold > 0 && safeDeduction > 0 && discounted >= safeThreshold) kotlin.math.floor(discounted / safeThreshold) else 0.0
+        val rebate = min(discounted, finiteOrZero(times * safeDeduction))
         val afterRebate = max(0.0, discounted - rebate)
-        val tax = afterRebate * taxPercent / 100.0
-        val final = max(0.0, afterRebate + tax)
+        val tax = finiteOrZero(afterRebate * safeTaxPercent / 100.0)
+        val final = max(0.0, finiteOrZero(afterRebate + tax))
         return DiscountResult(discounted, rebate, tax, final, max(0.0, price - afterRebate), if (price > 0) max(0.0, (1.0 - final / price) * 100.0) else 0.0)
     }
     fun split(amount: Double, taxPercent: Double, tipPercent: Double, people: Int, rounding: SplitRounding): Double {
-        val total = max(0.0, amount) * (1.0 + max(0.0, taxPercent) / 100.0 + max(0.0, tipPercent) / 100.0)
-        val raw = total / max(1, people)
+        val safeAmount = max(0.0, finiteOrZero(amount))
+        val safeTax = max(0.0, finiteOrZero(taxPercent))
+        val safeTip = max(0.0, finiteOrZero(tipPercent))
+        val total = finiteOrZero(safeAmount * (1.0 + safeTax / 100.0 + safeTip / 100.0))
+        val raw = finiteOrZero(total / max(1, people))
         return when (rounding) { SplitRounding.EXACT -> raw; SplitRounding.ROUND_UP -> ceil(raw); SplitRounding.NEAREST -> raw.roundToInt().toDouble() }
     }
 }
@@ -88,8 +102,9 @@ object CycleMath {
 data class WellnessMetrics(val bmi: Double, val bmr: Int, val tdee: Int, val gentleCut: Int, val waterTargetMl: Int)
 object WellnessMath {
     fun calculate(heightCm: Double, weightKg: Double, age: Int, activityFactor: Double): WellnessMetrics {
-        val h = heightCm.coerceIn(100.0, 220.0); val w = weightKg.coerceIn(30.0, 180.0); val a = age.coerceIn(12, 100)
-        val hm = h / 100.0; val bmr = (10 * w + 6.25 * h - 5 * a - 161).roundToInt(); val tdee = (bmr * activityFactor).roundToInt()
+        val h = finiteOrZero(heightCm).coerceIn(100.0, 220.0); val w = finiteOrZero(weightKg).coerceIn(30.0, 180.0); val a = age.coerceIn(12, 100)
+        val safeActivity = if (activityFactor.isFinite()) activityFactor.coerceIn(1.0, 2.5) else 1.2
+        val hm = h / 100.0; val bmr = (10 * w + 6.25 * h - 5 * a - 161).roundToInt(); val tdee = (bmr * safeActivity).roundToInt()
         return WellnessMetrics(w / (hm * hm), bmr, tdee, max(bmr, tdee - 300), (w * 35).roundToInt())
     }
     fun mlToOz(ml: Double) = ml / 29.5735

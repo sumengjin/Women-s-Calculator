@@ -15,6 +15,16 @@ class FeatureCalculationsTest {
   assertEquals("100", CurrencyCatalog.formatAmount(100.4, "JPY"))
   assertEquals("0", CurrencyCatalog.formatAmount(Double.POSITIVE_INFINITY, "USD"))
  }
+ @Test fun nonFiniteInputsCannotPoisonFinancialCalculations() {
+  val snapshot = RateSnapshot(mapOf("USD" to 1.0, "JPY" to 150.0), "today", 1L, RateSource.LIVE)
+  assertEquals(0.0, ExchangeRateMath.convert(Double.POSITIVE_INFINITY, snapshot, "USD", "JPY"), 0.0)
+  assertEquals(0.0, ShoppingMath.discount(Double.NaN, 20.0, 10.0).finalPrice, 0.0)
+  assertEquals(80.0, ShoppingMath.discount(100.0, Double.NaN, 0.0).finalPrice, 0.0)
+  assertEquals(100.0, ShoppingMath.discount(100.0, 0.0, Double.POSITIVE_INFINITY).finalPrice, 0.0)
+  assertEquals(0.0, ShoppingMath.split(Double.NaN, 10.0, 10.0, 2, SplitRounding.EXACT), 0.0)
+  assertEquals(1237, WellnessMath.calculate(162.0, 52.0, 27, Double.NaN).bmr)
+  assertEquals(1484, WellnessMath.calculate(162.0, 52.0, 27, Double.NaN).tdee)
+ }
  @Test fun shoppingDiscountTaxAndSplit() { assertEquals(88.0,ShoppingMath.discount(100.0,20.0,10.0).finalPrice,.0001); assertEquals(12.0,ShoppingMath.discount(100.0,20.0,10.0).effectiveDiscountPercent,.0001); assertEquals(30.0,ShoppingMath.split(100.0,10.0,10.0,4,SplitRounding.EXACT),.0001) }
  @Test fun shoppingThresholdAndTaxRefundAreAppliedAfterDiscount() {
   val threshold = ShoppingMath.discount(250.0, 20.0, 0.0, 100.0, 10.0)
