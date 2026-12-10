@@ -9,6 +9,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -137,23 +139,41 @@ private fun ShoppingScreen() {
     var currency by rememberLocalString("shop_currency", "USD")
     var price by rememberLocalString("shop_price", "120")
     var discount by rememberLocalString("shop_discount", "20")
+    var discountMode by rememberLocalString("shop_discount_mode", "off")
     var tax by rememberLocalString("shop_tax", "0")
     var threshold by rememberLocalString("shop_threshold", "")
     var rebate by rememberLocalString("shop_rebate", "")
+    var billCurrency by rememberLocalString("split_currency", "USD")
     var bill by rememberLocalString("split_bill", "96")
     var billTax by rememberLocalString("split_tax", "0")
-    var tip by rememberLocalString("split_tip", "15")
+    var tipRate by rememberLocalString("split_tip_rate", "15")
+    var customTip by rememberLocalString("split_custom_tip", "12")
     var people by rememberLocalString("split_people", "4")
-    var rounding by remember { mutableStateOf(SplitRounding.EXACT) }
+    var rounding by rememberLocalString("split_rounding", "exact")
+    val clipboard = LocalClipboardManager.current
+    val activeTip = if (tipRate == "-1") customTip.toDoubleOrNull() ?: 0.0 else tipRate.toDoubleOrNull() ?: 0.0
+    val billMeta = CurrencyCatalog.get(billCurrency)
     val meta = CurrencyCatalog.get(currency)
     val d = ShoppingMath.discount(price.toDoubleOrNull() ?: 0.0, discount.toDoubleOrNull() ?: 0.0, tax.toDoubleOrNull() ?: 0.0, threshold.toDoubleOrNull() ?: 0.0, rebate.toDoubleOrNull() ?: 0.0)
-    val split = ShoppingMath.split(bill.toDoubleOrNull() ?: 0.0, billTax.toDoubleOrNull() ?: 0.0, tip.toDoubleOrNull() ?: 0.0, people.toIntOrNull() ?: 1, rounding)
+    val splitMode = when (rounding) { "nearest" -> SplitRounding.NEAREST; "ceil" -> SplitRounding.ROUND_UP; else -> SplitRounding.EXACT }
+    val split = ShoppingMath.split(bill.toDoubleOrNull() ?: 0.0, billTax.toDoubleOrNull() ?: 0.0, activeTip, people.toIntOrNull() ?: 1, splitMode)
+    val fold = (100.0 - (discount.toDoubleOrNull() ?: 0.0)) / 10.0
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             SectionCard("全球購物折扣與稅金") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(discountMode == "off", { discountMode = "off" }, label = { Text("% OFF") })
+                    FilterChip(discountMode == "fold", { discountMode = "fold" }, label = { Text("亞洲折數") })
+                }
                 CurrencyPicker("計價幣別", currency) { currency = it }
                 NumberField("商品原價", price, { price = it })
-                NumberField("折扣 % OFF", discount, { discount = it })
+                NumberField(if (discountMode == "off") "折扣 % OFF" else "折扣幅度", discount, { discount = it })
+                Text("目前折數：${String.format(java.util.Locale.US, "%.1f", fold)} 折", color = MaterialTheme.colorScheme.primary)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(10, 15, 20, 25, 30, 50).forEach { value ->
+                        FilterChip((discount.toDoubleOrNull() ?: 0.0) == value.toDouble(), { discount = value.toString() }, label = { Text(if (discountMode == "off") "$value%" else "${(100 - value) / 10}折") })
+                    }
+                }
                 NumberField("稅率（負數代表退稅）", tax, { tax = it })
                 NumberField("滿額門檻（選填）", threshold, { threshold = it })
                 NumberField("每門檻折抵金額（選填）", rebate, { rebate = it })
@@ -167,17 +187,30 @@ private fun ShoppingScreen() {
         }
         item {
             SectionCard("聚餐小費與分帳") {
+                CurrencyPicker("帳單幣別", billCurrency) { billCurrency = it }
                 NumberField("帳單小計", bill, { bill = it })
                 NumberField("稅率 %", billTax, { billTax = it })
-                NumberField("小費／服務費 %", tip, { tip = it })
+                Text("小費／服務費")
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("0", "10", "15", "18", "20", "-1").forEach { value ->
+                        FilterChip(tipRate == value, { tipRate = value }, label = { Text(if (value == "-1") "自訂" else "$value%") })
+                    }
+                }
+                if (tipRate == "-1") NumberField("自訂小費 %", customTip, { customTip = it })
                 NumberField("分攤人數", people, { people = it })
                 Text("每人應付", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("${meta.symbol} ${money(split, currency)}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text("${billMeta.symbol} ${money(split, billCurrency)}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(rounding == SplitRounding.EXACT, { rounding = SplitRounding.EXACT }, label = { Text("精確") })
-                    FilterChip(rounding == SplitRounding.NEAREST, { rounding = SplitRounding.NEAREST }, label = { Text("四捨五入") })
-                    FilterChip(rounding == SplitRounding.ROUND_UP, { rounding = SplitRounding.ROUND_UP }, label = { Text("無條件進位") })
+                    FilterChip(rounding == "exact", { rounding = "exact" }, label = { Text("精確") })
+                    FilterChip(rounding == "nearest", { rounding = "nearest" }, label = { Text("四捨五入") })
+                    FilterChip(rounding == "ceil", { rounding = "ceil" }, label = { Text("無條件進位") })
                 }
+                OutlinedButton(onClick = {
+                    val subtotal = bill.toDoubleOrNull() ?: 0.0
+                    val taxValue = subtotal * (billTax.toDoubleOrNull() ?: 0.0) / 100.0
+                    val tipValue = subtotal * activeTip / 100.0
+                    clipboard.setText(AnnotatedString("聚餐分帳明細 ($billCurrency)\n帳單小計：${money(subtotal, billCurrency)}\n稅金：${money(taxValue, billCurrency)}\n小費：${money(tipValue, billCurrency)}\n總計：${money(subtotal + taxValue + tipValue, billCurrency)}\n分攤人數：$people\n每人應付：${money(split, billCurrency)}"))
+                }, modifier = Modifier.fillMaxWidth()) { Text("複製分帳明細") }
             }
         }
     }
