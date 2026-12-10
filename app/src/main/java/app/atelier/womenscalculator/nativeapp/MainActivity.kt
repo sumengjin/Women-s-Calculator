@@ -26,8 +26,13 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalView
-import android.view.SoundEffectConstants
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import kotlin.math.PI
+import kotlin.math.exp
+import kotlin.math.ln
+import kotlin.math.sin
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +58,92 @@ private val Rose = Color(0xFFB44B63)
 private val Canvas = Color(0xFFFAF7F5)
 private val Ink = Color(0xFF2A1F23)
 private val Muted = Color(0xFF8C777E)
+
+private fun playCalculatorKeySound(key: String, enabled: Boolean) {
+    if (!enabled) return
+    val kind = when (key) {
+        "AC", "⌫" -> "clear"
+        "=" -> "equal"
+        "+", "−", "×", "÷", "%", "±", "(", ")", "√(", "π", "x²", "1/x" -> "op"
+        else -> "digit"
+    }
+    CalculatorKeySound.play(kind)
+}
+
+private object CalculatorKeySound {
+    private const val SAMPLE_RATE = 44_100
+
+    fun play(kind: String) {
+        val duration = when (kind) {
+            "digit" -> 0.030
+            "op" -> 0.038
+            "equal" -> 0.120
+            else -> 0.045
+        }
+        val peak = if (kind == "equal") 0.045 else if (kind == "clear") 0.030 else 0.035
+        val decay = when (kind) {
+            "digit" -> 0.028
+            "op" -> 0.035
+            "equal" -> 0.110
+            else -> 0.040
+        }
+        val count = (SAMPLE_RATE * duration).toInt()
+        val pcm = ShortArray(count)
+        var phase = 0.0
+
+        for (i in pcm.indices) {
+            val time = i.toDouble() / SAMPLE_RATE
+            val frequency = when (kind) {
+                "digit" -> 640.0 * exp(ln(320.0 / 640.0) * (time / 0.025).coerceAtMost(1.0))
+                "op" -> 520.0 * exp(ln(280.0 / 520.0) * (time / 0.032).coerceAtMost(1.0))
+                "equal" -> if (time < 0.040) 587.33 else 880.0
+                else -> 360.0 * exp(ln(210.0 / 360.0) * (time / 0.035).coerceAtMost(1.0))
+            }
+            phase += 2.0 * PI * frequency / SAMPLE_RATE
+            val envelope = peak * exp(ln(0.001 / peak) * (time / decay).coerceAtMost(1.0))
+            pcm[i] = (sin(phase) * envelope * Short.MAX_VALUE).toInt().toShort()
+        }
+
+        val player = runCatching {
+            AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(SAMPLE_RATE)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build()
+                )
+                .setBufferSizeInBytes(pcm.size * 2)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+        }.getOrNull() ?: return
+
+        try {
+            val written = player.write(pcm, 0, pcm.size)
+            if (written <= 0) {
+                player.release()
+                return
+            }
+            player.setPlaybackPositionUpdateListener(object : AudioTrack.OnPlaybackPositionUpdateListener {
+                override fun onMarkerReached(track: AudioTrack) {
+                    runCatching { track.stop() }
+                    track.release()
+                }
+                override fun onPeriodicNotification(track: AudioTrack) = Unit
+            })
+            player.setNotificationMarkerPosition(written)
+            player.play()
+        } catch (_: Exception) {
+            runCatching { player.release() }
+        }
+    }
+}
 
 private data class HistoryEntry(val expression: String, val result: String, val note: String = "", val time: Long = System.currentTimeMillis(), val id: String = UUID.randomUUID().toString())
 
@@ -270,7 +361,7 @@ private fun CalculatorScreen(
                         else -> null
                     }
                 }
-                if (key == null) false else { basicKeyHandler(key); true }
+                if (key == null) false else { playCalculatorKeySound(key, soundEnabled); basicKeyHandler(key); true }
             }
         }
         .focusable()
@@ -305,6 +396,7 @@ private fun CalculatorScreen(
                             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f).clickable {
+                                        playCalculatorKeySound("1", soundEnabled)
                                         val raw = MathEngine.stripCommas(item.result)
                                         if (evaluated || expression.isBlank()) {
                                             onExpression(raw); onResult(item.result); onEvaluated(false)
@@ -367,7 +459,6 @@ private fun CalculatorScreen(
 
 @Composable
 private fun KeyGrid(keys: List<String>, columns: Int, modifier: Modifier = Modifier, soundEnabled: Boolean = true, onKey: (String) -> Unit) {
-    val view = LocalView.current
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         keys.chunked(columns).forEach { row ->
             Row(Modifier.weight(1f, fill = true), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -375,7 +466,7 @@ private fun KeyGrid(keys: List<String>, columns: Int, modifier: Modifier = Modif
                     val utility = key in listOf("AC", "±", "%", "⌫", "(", ")")
                     val operator = key in listOf("÷", "×", "−", "+", "=")
                     Surface(
-                        Modifier.weight(1f).fillMaxHeight().clickable { if (soundEnabled) view.playSoundEffect(SoundEffectConstants.CLICK); onKey(key) },
+                        Modifier.weight(1f).fillMaxHeight().clickable { playCalculatorKeySound(key, soundEnabled); onKey(key) },
                         shape = RoundedCornerShape(17.dp),
                         color = when { key == "=" -> MaterialTheme.colorScheme.primary; operator -> MaterialTheme.colorScheme.surfaceVariant; utility -> MaterialTheme.colorScheme.surfaceVariant; else -> MaterialTheme.colorScheme.surface }
                     ) {
