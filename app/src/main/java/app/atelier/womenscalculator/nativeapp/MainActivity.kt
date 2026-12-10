@@ -134,18 +134,18 @@ private fun CalculatorScreen(
 ) {
     val preview = if (!evaluated) MathEngine.preview(expression) else null
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Surface(Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(26.dp), color = Color.White, shadowElevation = 2.dp) {
+        Surface(Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("標準計算", color = Muted, fontSize = 13.sp)
+                        Text("標準計算", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                         Row {
-                            Text(if (soundEnabled) "音效開" else "音效關", color = Rose, modifier = Modifier.clickable { onSound() }.padding(8.dp))
+                            Text(if (soundEnabled) "音效開" else "音效關", color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable { onSound() }.padding(8.dp))
                             Text(if (scientific) "基本" else "科學", color = Rose, modifier = Modifier.clickable { onScientific(!scientific) }.padding(8.dp))
                         }
                     }
                     Spacer(Modifier.height(28.dp))
-                    Text(expression.ifBlank { "0" }, Modifier.fillMaxWidth(), color = Ink, fontSize = 28.sp, textAlign = TextAlign.End, fontFamily = FontFamily.Monospace)
+                    Text(expression.ifBlank { "0" }, Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp, textAlign = TextAlign.End, fontFamily = FontFamily.Monospace)
                     Spacer(Modifier.height(12.dp))
                     Text(error ?: preview ?: result, Modifier.fillMaxWidth(), color = if (error != null) Rose else Muted, fontSize = 34.sp, textAlign = TextAlign.End, fontWeight = FontWeight.Medium, fontFamily = FontFamily.Monospace)
                 }
@@ -218,10 +218,10 @@ private fun KeyGrid(keys: List<String>, columns: Int, modifier: Modifier = Modif
                     Surface(
                         Modifier.weight(1f).fillMaxHeight().clickable { onKey(key) },
                         shape = RoundedCornerShape(17.dp),
-                        color = when { key == "=" -> Rose; operator -> Color(0xFFF5E9EC); utility -> Color(0xFFF2ECEB); else -> Color.White }
+                        color = when { key == "=" -> MaterialTheme.colorScheme.primary; operator -> MaterialTheme.colorScheme.surfaceVariant; utility -> MaterialTheme.colorScheme.surfaceVariant; else -> MaterialTheme.colorScheme.surface }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text(key, color = if (key == "=") Color.White else if (operator) Rose else Ink, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+                            Text(key, color = if (key == "=") MaterialTheme.colorScheme.onPrimary else if (operator) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, fontSize = 20.sp, fontWeight = FontWeight.Medium)
                         }
                     }
                 }
