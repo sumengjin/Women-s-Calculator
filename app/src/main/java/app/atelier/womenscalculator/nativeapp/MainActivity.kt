@@ -200,8 +200,12 @@ private fun CalculatorScreen(
         if (scientific) {
             val sci = listOf("(", ")", "√(", "π", "x²", "1/x", "%", "⌫")
             KeyGrid(sci, 4, Modifier.height(52.dp), soundEnabled = soundEnabled) { key ->
+                onError(null)
                 when (key) {
-                    "⌫" -> { onExpression(expression.dropLast(1)); onError(null); onEvaluated(false) }
+                    "⌫" -> {
+                        if (evaluated) { onExpression(""); onResult("0"); onEvaluated(false) }
+                        else { onExpression(expression.dropLast(1)); onEvaluated(false) }
+                    }
                     "x²" -> { val base = if (evaluated) MathEngine.stripCommas(result) else expression.ifBlank { "0" }; onExpression("($base)^2"); onEvaluated(false) }
                     "1/x" -> { onExpression("1÷(${if (evaluated) MathEngine.stripCommas(result) else expression.ifBlank { "0" }})"); onEvaluated(false) }
                     else -> { onExpression(if (evaluated && key in listOf("(", "√(", "π")) key else expression + key); onEvaluated(false); onError(null) }
@@ -215,7 +219,27 @@ private fun CalculatorScreen(
             when (key) {
                 "AC" -> { onExpression(""); onResult("0"); onEvaluated(false) }
                 "⌫" -> { if (evaluated) { onExpression(""); onResult("0"); onEvaluated(false) } else onExpression(expression.dropLast(1)) }
-                "±" -> onExpression(if (expression.startsWith("−")) expression.drop(1) else if (expression.isBlank()) "−" else "−($expression)")
+                "±" -> {
+                    if (evaluated) {
+                        val current = MathEngine.stripCommas(result)
+                        val numeric = current.toDoubleOrNull()
+                        if (numeric != null) {
+                            val nextExpression = if (numeric < 0) current.removePrefix("-") else "−($current)"
+                            onExpression(nextExpression)
+                            onResult(MathEngine.format(-numeric))
+                            onEvaluated(true)
+                        }
+                    } else {
+                        onExpression(
+                            when {
+                                expression.startsWith("−") || expression.startsWith("-") -> expression.drop(1)
+                                expression.isBlank() -> "−"
+                                else -> "−($expression)"
+                            }
+                        )
+                        onEvaluated(false)
+                    }
+                }
                 "%" -> { onExpression((if (evaluated) MathEngine.stripCommas(result) else expression) + "%"); onEvaluated(false) }
                 "=" -> runCatching {
                     val value = MathEngine.evaluate(expression)
@@ -230,7 +254,7 @@ private fun CalculatorScreen(
                 }
                 else -> {
                     if (evaluated) { onExpression(if (key == ".") "0." else key); onEvaluated(false) }
-                    else if (key == "." && expression.split(Regex("[+−×÷()]")).last().contains(".")) Unit
+                    else if (key == "." && expression.split(Regex("[+−×÷()^√%]")).last().contains(".")) Unit
                     else onExpression(if (expression == "0" && key != ".") key else expression + key)
                 }
             }

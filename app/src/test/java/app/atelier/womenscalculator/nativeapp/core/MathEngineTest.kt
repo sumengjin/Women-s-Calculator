@@ -26,6 +26,11 @@ class MathEngineTest {
         assertEquals(Math.PI * Math.PI, MathEngine.evaluate("ππ"), 1e-10)
     }
 
+    @Test fun signToggleExpressionsRemainValid() {
+        assertEquals(-1.5, MathEngine.evaluate("−(1.5)"), 0.0)
+        assertEquals(1.5, MathEngine.evaluate("−(−1.5)"), 0.0)
+    }
+
     @Test fun scientificTokens() {
         assertEquals(9.0, MathEngine.evaluate("√(81)"), 0.0)
         assertEquals(9.0, MathEngine.evaluate("3^2"), 0.0)
