@@ -145,7 +145,7 @@ private fun CalculatorScreen(
                         Text("標準計算", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                         Row {
                             Text(if (soundEnabled) "音效開" else "音效關", color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable { onSound() }.padding(8.dp))
-                            Text(if (scientific) "基本" else "科學", color = Rose, modifier = Modifier.clickable { onScientific(!scientific) }.padding(8.dp))
+                            Text(if (scientific) "基本" else "科學", color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable { onScientific(!scientific) }.padding(8.dp))
                         }
                     }
                     Spacer(Modifier.height(28.dp))
@@ -155,14 +155,14 @@ private fun CalculatorScreen(
                 }
                 if (history.isNotEmpty()) {
                     Divider(color = Color(0xFFE9DFE0))
-                    Text("最近紀錄", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+                    Text("最近紀錄", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
                     LazyColumn(Modifier.heightIn(max = 84.dp)) {
                         items(history.take(3)) { item ->
                             Row(Modifier.fillMaxWidth().clickable {
                                 onExpression(item.expression); onResult(item.result); onEvaluated(true); onError(null)
                             }.padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(item.expression, color = Muted, fontSize = 12.sp, maxLines = 1)
-                                Text(item.result, color = Ink, fontSize = 12.sp)
+                                Text(item.result, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
                             }
                         }
                     }
