@@ -97,3 +97,39 @@ object WellnessMath {
     fun shoeEu(cm: Double) = ((cm + 1.5) * 1.5).roundToInt()
     fun shoeUsWomen(cm: Double) = cm - 18.0
 }
+
+/**
+ * Stores daily water intake as date=millilitres entries separated by semicolons.
+ * The previous single-day "date|amount" value is accepted for a safe in-place upgrade.
+ */
+object WaterIntakeLog {
+    private const val RETENTION_DAYS = 365L
+    private const val MAX_DAILY_ML = 100_000
+
+    fun decode(raw: String): Map<LocalDate, Int> {
+        if (raw.isBlank()) return emptyMap()
+        val entries = if ('|' in raw && '=' !in raw) listOf(raw) else raw.split(';')
+        val result = sortedMapOf<LocalDate, Int>()
+        entries.forEach { entry ->
+            val separator = if ('=' in entry) '=' else '|'
+            val parts = entry.split(separator, limit = 2)
+            if (parts.size != 2) return@forEach
+            val date = runCatching { LocalDate.parse(parts[0]) }.getOrNull() ?: return@forEach
+            val amount = parts[1].toIntOrNull()?.coerceIn(0, MAX_DAILY_ML) ?: return@forEach
+            result[date] = amount
+        }
+        return result
+    }
+
+    fun amount(raw: String, date: LocalDate): Int = decode(raw)[date] ?: 0
+
+    fun add(raw: String, date: LocalDate, deltaMl: Int): String {
+        val records = decode(raw).toMutableMap()
+        val next = ((records[date] ?: 0).toLong() + deltaMl.toLong())
+            .coerceIn(0L, MAX_DAILY_ML.toLong()).toInt()
+        records[date] = next
+        val earliest = date.minusDays(RETENTION_DAYS - 1)
+        records.keys.removeAll { it.isBefore(earliest) || it.isAfter(date) }
+        return records.toSortedMap().entries.joinToString(";") { (day, amount) -> "$day=$amount" }
+    }
+}
