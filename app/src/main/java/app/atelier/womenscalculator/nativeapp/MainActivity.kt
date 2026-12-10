@@ -539,12 +539,3 @@ private fun KeyGrid(keys: List<String>, columns: Int, modifier: Modifier = Modif
         }
     }
 }
-
-@Composable
-private fun FeaturePlaceholder(modifier: Modifier, title: String) {
-    Column(modifier.fillMaxSize().padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(title, color = Ink, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
-        Text("此功能正在從 RouguangCalculate 移植為原生 Kotlin 模組。", color = Muted, fontSize = 14.sp)
-        Text("保留原始計算規則與本機資料設計；匯率功能會支援即時網路、離線快取與手動更新。", color = Ink, fontSize = 14.sp)
-    }
-}
