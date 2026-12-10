@@ -9,6 +9,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
@@ -23,11 +25,16 @@ fun rememberLocalString(key: String, initialValue: String): MutableState<String>
     val state = remember(key) { mutableStateOf(initialValue) }
 
     androidx.compose.runtime.LaunchedEffect(context, key) {
-        val saved = context.localSettingsStore.data.first()[preferenceKey]
-        if (saved != null) state.value = saved
-        snapshotFlow { state.value }.drop(1).collectLatest { value ->
-            context.localSettingsStore.edit { preferences -> preferences[preferenceKey] = value }
+        var userEdited = false
+        val persistenceJob = launch(start = CoroutineStart.UNDISPATCHED) {
+            snapshotFlow { state.value }.drop(1).collectLatest { value ->
+                userEdited = true
+                context.localSettingsStore.edit { preferences -> preferences[preferenceKey] = value }
+            }
         }
+        val saved = context.localSettingsStore.data.first()[preferenceKey]
+        if (saved != null && !userEdited) state.value = saved
+        persistenceJob.join()
     }
     return state
 }
