@@ -78,8 +78,15 @@ object MathEngine {
                         if (text[i] == '.' && ++dots > 1) error("數字格式錯誤")
                         i++
                     }
+                    if (i < text.length && (text[i] == 'e' || text[i] == 'E')) {
+                        i++
+                        if (i < text.length && (text[i] == '+' || text[i] == '-')) i++
+                        val exponentStart = i
+                        while (i < text.length && text[i].isDigit()) i++
+                        require(i > exponentStart) { "數字格式錯誤" }
+                    }
                     val raw = text.substring(start, i)
-                    require(raw != ".") { "數字格式錯誤" }
+                    require(raw != "." && raw.toDoubleOrNull() != null) { "數字格式錯誤" }
                     val next = Token.Number(raw.toDouble())
                     if (needsImplicitMultiply(result.lastOrNull(), next)) result += Token.Operator('*')
                     result += next
