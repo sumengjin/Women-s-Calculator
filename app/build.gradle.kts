@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
  id("com.android.application")
  id("org.jetbrains.kotlin.android")
@@ -27,7 +29,7 @@ android {
   val signingDirectory = layout.buildDirectory.dir("secure-signing").get().asFile
   val signingFile = signingDirectory.resolve("womens-calculator-release.jks")
   signingDirectory.mkdirs()
-  signingFile.writeBytes(java.util.Base64.getDecoder().decode(signingKeyBase64))
+  signingFile.writeBytes(Base64.getDecoder().decode(signingKeyBase64))
   signingConfigs {
    create("release") {
     storeFile = signingFile
