@@ -1,24 +1,34 @@
 # Women's Calculator
 
-A clean native Android rebuild of the original Women's Calculator.
+A native Kotlin / Jetpack Compose migration of the original RouguangCalculate project.
 
-## Project direction
+## Migration status
 
-- Native Android: Kotlin, Jetpack Compose, MVVM, Coroutines and Flow.
-- Local-first personal data: cycle records, wellness entries, calculator history, preferences and shopping calculations stay on-device.
-- Online + offline FX: retrieve live exchange rates, cache the last successful response, and allow offline conversion with the cached timestamp clearly shown.
-- Modular feature areas: Standard Calculator, Shopping & Split, Currency Converter, Cycle Estimator and Wellness.
+The migration is in progress. The new repository contains native Android screens and domain logic for:
+
+- Standard and scientific calculator expressions, live preview, and local calculation history.
+- Shopping discounts, Asian fold notation, tax / tax refund, threshold rebates, global currencies, tips, and bill splitting.
+- Currency conversion with live rates, six-hour local cache, offline fallback rates, manual refresh, and a market-rate comparison board.
+- Local menstrual-cycle estimates, ovulation / fertile-window estimates, and three upcoming cycle forecasts.
+- Wellness estimates for BMI, female Mifflin–St Jeor BMR, TDEE, water tracking, capacity conversion, and shoe-size reference conversion.
+- Four original appearance palettes and locally saved preferences.
+
+Personal entries and preferences are stored on the device. Exchange rates are the only feature that requests network access; cached rates remain available offline.
+
+## Validation — no APK
+
+GitHub Actions runs the Gradle unit-test task only. This compiles the app source and runs unit tests; it does not assemble, upload, or publish an APK. No APK is to be produced as part of this migration.
 
 ## Migration safety
 
-The source repository `sumengjin/RouguangCalculate` remains unchanged during migration. It will only be considered for deletion after the native app has passed feature parity checks, build verification and APK acceptance.
+The source repository sumengjin/RouguangCalculate remains unchanged during migration. It will not be deleted until the native source migration is complete, the feature set has been checked, and the user has accepted the transferred project.
 
 ## Android application ID
 
-`app.atelier.womenscalculator.nativeapp`
+app.atelier.womenscalculator.nativeapp
 
 This is intentionally distinct from the legacy Capacitor application ID so both apps can coexist during migration.
 
-## Build
+## Development
 
-Open this repository in Android Studio and run the `:app:assembleDebug` Gradle task. CI builds the debug APK on pushes to `main`.
+Open this repository in Android Studio for native source work. CI validation uses JDK 17 and Gradle 8.11.1 and runs unit tests only.

@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -60,8 +62,10 @@ private fun WomensCalculatorApp() {
     var themeId by rememberLocalString("theme_id", "rose-porcelain")
     var evaluated by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var scientific by remember { mutableStateOf(false) }
-    var soundEnabled by remember { mutableStateOf(true) }
+    var scientificRaw by rememberLocalString("calculator_scientific", "false")
+    val scientific = scientificRaw.toBoolean()
+    var soundEnabledRaw by rememberLocalString("calculator_sound_enabled", "true")
+    val soundEnabled = soundEnabledRaw.toBoolean()
     var themeMenu by remember { mutableStateOf(false) }
     val palette = NativeThemes.get(themeId)
     val scheme = if (palette.dark) darkColorScheme(
@@ -99,7 +103,7 @@ private fun WomensCalculatorApp() {
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("計算器", "購物分帳", "匯率轉換", "週期估算", "健康工具").forEach { tab ->
                         FilterChip(selected = selected == tab, onClick = { selected = tab }, label = { Text(tab, fontSize = 12.sp) })
                     }
@@ -111,12 +115,12 @@ private fun WomensCalculatorApp() {
                     Modifier.padding(padding), expression, result, evaluated, error, scientific,
                     onExpression = { expression = it }, onResult = { result = it },
                     onEvaluated = { evaluated = it }, onError = { error = it },
-                    onScientific = { scientific = it }, onHistory = { entry ->
+                    onScientific = { scientificRaw = it.toString() }, onHistory = { entry ->
                         history.add(0, entry)
                         while (history.size > 50) history.removeAt(history.lastIndex)
                         historyJson = historyToJson(history)
                     }, history = history, soundEnabled = soundEnabled,
-                    onSound = { soundEnabled = !soundEnabled }
+                    onSound = { soundEnabledRaw = (!soundEnabled).toString() }
                 )
             } else {
                 Box(Modifier.padding(padding)) { FeatureScreen(selected) }
