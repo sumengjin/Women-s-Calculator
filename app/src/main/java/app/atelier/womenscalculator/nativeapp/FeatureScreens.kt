@@ -325,16 +325,23 @@ private fun CycleScreen() {
     val cycle = cycleText.toIntOrNull()?.coerceIn(21, 45) ?: 28
     var periodText by rememberLocalString("cycle_period_length", "5")
     val period = periodText.toIntOrNull()?.coerceIn(2, 10) ?: 5
-    val date = runCatching { LocalDate.parse(lastStart) }.getOrDefault(LocalDate.now())
-    val estimate = CycleMath.estimate(date, cycle, period)
+    val today = LocalDate.now()
+    val date = runCatching { LocalDate.parse(lastStart) }.getOrDefault(today)
+        .takeUnless { it.isAfter(today) } ?: today
+    LaunchedEffect(lastStart, today) {
+        if (lastStart != date.toString()) lastStart = date.toString()
+    }
+    val estimate = CycleMath.estimate(date, cycle, period, today)
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             SectionCard("經期日曆推算") {
                 Text("資料僅保存在本機，不會上傳。日期格式 YYYY-MM-DD。", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedButton(onClick = {
-                    DatePickerDialog(context, { _, year, month, day ->
+                    val picker = DatePickerDialog(context, { _, year, month, day ->
                         lastStart = LocalDate.of(year, month + 1, day).toString()
-                    }, date.year, date.monthValue - 1, date.dayOfMonth).show()
+                    }, date.year, date.monthValue - 1, date.dayOfMonth)
+                    picker.datePicker.maxDate = System.currentTimeMillis()
+                    picker.show()
                 }, modifier = Modifier.fillMaxWidth()) { Text("選擇最近一次經期開始日：$lastStart") }
                 StepperRow("平均週期長度", cycle, "天", 21, 45) { cycleText = it.toString() }
                 StepperRow("平均經期天數", period, "天", 2, 10) { periodText = it.toString() }
