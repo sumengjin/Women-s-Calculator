@@ -147,15 +147,58 @@ private object CalculatorKeySound {
 
 private data class HistoryEntry(val expression: String, val result: String, val note: String = "", val time: Long = System.currentTimeMillis(), val id: String = UUID.randomUUID().toString())
 
-private fun historyToJson(items: List<HistoryEntry>): String = JSONArray().apply {
-    items.take(50).forEach { put(JSONObject().put("expression", it.expression).put("result", it.result).put("note", it.note).put("time", it.time).put("id", it.id)) }
-}.toString()
+private fun historyToJson(items: List<HistoryEntry>): String {
+    val seenIds = mutableSetOf<String>()
+    return JSONArray().apply {
+        items.asSequence().take(200).mapNotNull { entry ->
+            val expression = entry.expression.trim()
+            val result = entry.result.trim()
+            if (expression.isEmpty() || result.isEmpty()) return@mapNotNull null
+            var id = entry.id.trim().ifBlank { UUID.randomUUID().toString() }
+            if (!seenIds.add(id)) {
+                id = UUID.randomUUID().toString()
+                seenIds.add(id)
+            }
+            entry.copy(
+                expression = expression,
+                result = result,
+                note = entry.note.take(32),
+                time = entry.time.coerceAtLeast(0L),
+                id = id
+            )
+        }.take(50).forEach { entry ->
+            put(JSONObject()
+                .put("expression", entry.expression)
+                .put("result", entry.result)
+                .put("note", entry.note)
+                .put("time", entry.time)
+                .put("id", entry.id))
+        }
+    }.toString()
+}
 
 private fun historyFromJson(raw: String): List<HistoryEntry> = runCatching {
     val array = JSONArray(raw)
-    (0 until array.length()).mapNotNull { index ->
+    val seenIds = mutableSetOf<String>()
+    (0 until minOf(array.length(), 200)).mapNotNull { index ->
         val item = array.optJSONObject(index) ?: return@mapNotNull null
-        HistoryEntry(item.optString("expression"), item.optString("result"), item.optString("note"), item.optLong("time"), item.optString("id").ifBlank { UUID.randomUUID().toString() })
+        if (!item.has("expression") || item.isNull("expression") ||
+            !item.has("result") || item.isNull("result")) return@mapNotNull null
+        val expression = item.optString("expression").trim()
+        val result = item.optString("result").trim()
+        if (expression.isEmpty() || result.isEmpty()) return@mapNotNull null
+        var id = item.optString("id").trim().ifBlank { UUID.randomUUID().toString() }
+        if (!seenIds.add(id)) {
+            id = UUID.randomUUID().toString()
+            seenIds.add(id)
+        }
+        HistoryEntry(
+            expression = expression,
+            result = result,
+            note = item.optString("note").take(32),
+            time = item.optLong("time", 0L).coerceAtLeast(0L),
+            id = id
+        )
     }.take(50)
 }.getOrDefault(emptyList())
 
