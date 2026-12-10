@@ -183,12 +183,18 @@ private fun WomensCalculatorApp() {
         surface = palette.surface, onSurface = palette.text, surfaceVariant = palette.surfaceVariant,
         onSurfaceVariant = palette.muted
     )
-    var historyJson by rememberLocalString("calculator_history", "[]")
+    val historyStorage = rememberLocalStringWithReady("calculator_history", "[]")
+    var historyJson by historyStorage.first
+    val historyReady = historyStorage.second
+    val historyRestored = remember { mutableStateOf(false) }
     val history = remember { mutableStateListOf<HistoryEntry>() }
-    LaunchedEffect(historyJson) {
-        val restored = historyFromJson(historyJson)
-        history.clear()
-        history.addAll(restored)
+    LaunchedEffect(historyJson, historyReady.value) {
+        if (historyReady.value) {
+            val restored = historyFromJson(historyJson)
+            history.clear()
+            history.addAll(restored)
+            historyRestored.value = true
+        }
     }
 
     MaterialTheme(colorScheme = scheme) {
@@ -197,7 +203,7 @@ private fun WomensCalculatorApp() {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Text("Women's Calculator", color = palette.text, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
                     Box {
-                        TextButton(onClick = { themeMenu = true }) { Text("外觀色調", color = palette.accent) }
+                        TextButton(onClick = { themeMenu = true }, enabled = historyRestored.value) { Text("外觀色調", color = palette.accent) }
                         DropdownMenu(expanded = themeMenu, onDismissRequest = { themeMenu = false }) {
                             NativeThemes.all.forEach { option ->
                                 DropdownMenuItem(
@@ -211,12 +217,16 @@ private fun WomensCalculatorApp() {
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("計算器", "購物分帳", "匯率轉換", "週期估算", "健康工具").forEach { tab ->
-                        FilterChip(selected = selected == tab, onClick = { selected = tab }, label = { Text(tab, fontSize = 12.sp) })
+                        FilterChip(selected = selected == tab, onClick = { selected = tab }, enabled = historyRestored.value, label = { Text(tab, fontSize = 12.sp) })
                     }
                 }
             }
         }) { padding ->
-            if (selected == "計算器") {
+            if (!historyRestored.value) {
+                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = palette.accent)
+                }
+            } else if (selected == "計算器") {
                 CalculatorScreen(
                     Modifier.padding(padding), expression, result, evaluated, error, scientific,
                     onExpression = { expression = it }, onResult = { result = it },
