@@ -22,6 +22,12 @@ object CurrencyCatalog {
         CurrencyInfo("INR", "₹", "印度盧比", 2)
     )
     fun get(code: String) = all.firstOrNull { it.code == code } ?: CurrencyInfo(code, code, code, 2)
+    fun formatAmount(value: Double, code: String, decimalsOverride: Int? = null): String {
+        val decimals = (decimalsOverride ?: get(code).decimals).coerceIn(0, 2)
+        val safeValue = if (value.isFinite()) value else 0.0
+        val formatted = String.format(java.util.Locale.US, if (decimals == 0) "%,.0f" else "%,.2f", safeValue)
+        return if (decimals == 0) formatted else formatted.trimEnd('0').trimEnd('.')
+    }
 }
 enum class RateSource { LIVE, CACHE, FALLBACK }
 data class RateSnapshot(val rates: Map<String, Double>, val updatedAt: String, val fetchedAtMillis: Long, val source: RateSource)

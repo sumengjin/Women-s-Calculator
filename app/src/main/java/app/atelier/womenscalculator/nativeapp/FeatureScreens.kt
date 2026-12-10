@@ -170,10 +170,8 @@ private fun CurrencyScreen(onSaveToHistory: (String, String, String) -> Unit) {
     }
 }
 
-private fun money(value: Double, code: String, decimalsOverride: Int? = null): String {
-    val decimals = decimalsOverride ?: CurrencyCatalog.get(code).decimals
-    return String.format(java.util.Locale.US, if (decimals == 0) "%,.0f" else "%,.2f", value)
-}
+private fun money(value: Double, code: String, decimalsOverride: Int? = null): String =
+    CurrencyCatalog.formatAmount(value, code, decimalsOverride)
 
 @Composable
 private fun ShoppingScreen(onSaveToHistory: (String, String, String) -> Unit) {
