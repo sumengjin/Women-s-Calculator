@@ -394,7 +394,11 @@ private fun WellnessScreen() {
     var ml by rememberLocalString("wellness_ml", "50")
     var oz by rememberLocalString("wellness_oz", "1.69")
     var shoe by rememberLocalString("wellness_shoe", "23.5")
-    val metrics = WellnessMath.calculate(height.toDoubleOrNull() ?: 160.0, weight.toDoubleOrNull() ?: 50.0, age.toIntOrNull() ?: 26, activity.toDouble())
+    // Match the legacy calculator: blank, invalid, or zero entries use the original defaults.
+    val heightInput = height.toDoubleOrNull()?.takeIf { it != 0.0 } ?: 160.0
+    val weightInput = weight.toDoubleOrNull()?.takeIf { it != 0.0 } ?: 50.0
+    val ageInput = age.toIntOrNull()?.takeIf { it != 0 } ?: 26
+    val metrics = WellnessMath.calculate(heightInput, weightInput, ageInput, activity.toDouble())
     val bmiLabel = when { metrics.bmi < 18.5 -> "體重偏輕"; metrics.bmi < 24 -> "標準範圍"; metrics.bmi < 27 -> "微幅過重"; else -> "體重過重" }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
@@ -417,7 +421,7 @@ private fun WellnessScreen() {
                     }
                 }
                 Text("BMI：%.1f · %s".format(java.util.Locale.US, metrics.bmi, bmiLabel), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                val heightMeters = (height.toDoubleOrNull() ?: 160.0).coerceIn(100.0, 220.0) / 100.0
+                val heightMeters = heightInput.coerceIn(100.0, 220.0) / 100.0
                 Text("BMI 18.5–24 的參考體重：約 %.1f–%.1f kg".format(java.util.Locale.US, 18.5 * heightMeters * heightMeters, 24.0 * heightMeters * heightMeters), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("基礎代謝 BMR：${metrics.bmr} kcal／日")
                 Text("每日總消耗 TDEE：約 ${metrics.tdee} kcal／日")

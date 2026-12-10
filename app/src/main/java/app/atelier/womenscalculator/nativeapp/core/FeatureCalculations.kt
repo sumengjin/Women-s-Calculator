@@ -27,7 +27,7 @@ object CurrencyCatalog {
     fun formatAmount(value: Double, code: String, decimalsOverride: Int? = null): String {
         val decimals = (decimalsOverride ?: get(code).decimals).coerceIn(0, 2)
         val safeValue = if (value.isFinite()) value else 0.0
-        val formatted = String.format(java.util.Locale.US, if (decimals == 0) "%,.0f" else "%,.2f", safeValue)
+        val formatted = String.format(java.util.Locale.US, "%,.${decimals}f", safeValue)
         return if (decimals == 0) formatted else formatted.trimEnd('0').trimEnd('.')
     }
 }

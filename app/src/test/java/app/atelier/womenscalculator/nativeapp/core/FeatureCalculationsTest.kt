@@ -157,6 +157,11 @@ class FeatureCalculationsTest {
   assertEquals(704, metrics.tdee)
   assertEquals(1050, metrics.waterTargetMl)
  }
+ @Test fun currencyFormattingHonorsOneDecimalOverride() {
+  assertEquals("100.6", CurrencyCatalog.formatAmount(100.55, "USD", 1))
+  assertEquals("1,234.6", CurrencyCatalog.formatAmount(1234.56, "USD", 1))
+ }
+
  @Test fun waterLogDuplicateDatesUseLatestValidEntryAndIgnoreMalformedRows() {
   val date = LocalDate.parse("2026-12-10")
   val raw = "2026-12-10=100;bad-row;2026-12-10=350;2026-12-11=oops"
