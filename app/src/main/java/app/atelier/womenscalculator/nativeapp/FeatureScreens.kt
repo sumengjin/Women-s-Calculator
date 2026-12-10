@@ -193,14 +193,15 @@ private fun ShoppingScreen(onSaveToHistory: (String, String, String) -> Unit) {
     var people by rememberLocalString("split_people", "4")
     var rounding by rememberLocalString("split_rounding", "exact")
     val clipboard = LocalClipboardManager.current
-    val activeTip = if (tipRate == "-1") customTip.toDoubleOrNull() ?: 0.0 else tipRate.toDoubleOrNull() ?: 0.0
+    val activeTip = (if (tipRate == "-1") customTip.toDoubleOrNull() ?: 0.0 else tipRate.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
     val billMeta = CurrencyCatalog.get(billCurrency)
     val meta = CurrencyCatalog.get(currency)
     val d = ShoppingMath.discount(price.toDoubleOrNull() ?: 0.0, discount.toDoubleOrNull() ?: 0.0, tax.toDoubleOrNull() ?: 0.0, threshold.toDoubleOrNull() ?: 0.0, rebate.toDoubleOrNull() ?: 0.0)
     val splitMode = when (rounding) { "nearest" -> SplitRounding.NEAREST; "ceil" -> SplitRounding.ROUND_UP; else -> SplitRounding.EXACT }
     val splitDecimals = if (rounding == "exact") billMeta.decimals else 0
     val peopleCount = (people.toIntOrNull() ?: 4).coerceIn(1, 30)
-    val split = ShoppingMath.split(bill.toDoubleOrNull() ?: 0.0, billTax.toDoubleOrNull() ?: 0.0, activeTip, peopleCount, splitMode)
+    val localTaxPercent = (billTax.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+    val split = ShoppingMath.split(bill.toDoubleOrNull() ?: 0.0, localTaxPercent, activeTip, peopleCount, splitMode)
     val fold = (100.0 - (discount.toDoubleOrNull() ?: 0.0)) / 10.0
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
@@ -284,10 +285,11 @@ private fun ShoppingScreen(onSaveToHistory: (String, String, String) -> Unit) {
                 }
                 OutlinedButton(onClick = {
                     onSaveToHistory("聚餐分帳 · $peopleCount 人 · $billCurrency", "${billMeta.symbol} ${money(split, billCurrency, splitDecimals)}／人", "聚餐分帳")
-                    val subtotal = bill.toDoubleOrNull() ?: 0.0
-                    val taxValue = subtotal * (billTax.toDoubleOrNull() ?: 0.0) / 100.0
+                    val subtotal = (bill.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+                    val taxValue = subtotal * localTaxPercent / 100.0
                     val tipValue = subtotal * activeTip / 100.0
-                    clipboard.setText(AnnotatedString("聚餐分帳明細 ($billCurrency)\n帳單小計：${money(subtotal, billCurrency)}\n稅金：${money(taxValue, billCurrency)}\n小費：${money(tipValue, billCurrency)}\n總計：${money(subtotal + taxValue + tipValue, billCurrency)}\n分攤人數：$peopleCount\n每人應付：${money(split, billCurrency, splitDecimals)}"))
+                    val homeEquivalent = if (billCurrency != homeCurrency) "\n約合 $homeCurrency：${homeMeta.symbol} ${money(ExchangeRateMath.convert(split, market, billCurrency, homeCurrency), homeCurrency)} / 人" else ""
+                    clipboard.setText(AnnotatedString("聚餐分帳明細 ($billCurrency)\n帳單小計：${money(subtotal, billCurrency)}\n稅金：${money(taxValue, billCurrency)}\n小費：${money(tipValue, billCurrency)}\n總計：${money(subtotal + taxValue + tipValue, billCurrency)}\n分攤人數：$peopleCount\n每人應付：${money(split, billCurrency, splitDecimals)}$homeEquivalent"))
                 }, modifier = Modifier.fillMaxWidth()) { Text("複製分帳明細") }
             }
         }

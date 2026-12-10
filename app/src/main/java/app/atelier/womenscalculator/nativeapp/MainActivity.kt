@@ -38,6 +38,7 @@ import app.atelier.womenscalculator.nativeapp.core.MathEngine
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -53,17 +54,17 @@ private val Canvas = Color(0xFFFAF7F5)
 private val Ink = Color(0xFF2A1F23)
 private val Muted = Color(0xFF8C777E)
 
-private data class HistoryEntry(val expression: String, val result: String, val note: String = "", val time: Long = System.currentTimeMillis())
+private data class HistoryEntry(val expression: String, val result: String, val note: String = "", val time: Long = System.currentTimeMillis(), val id: String = UUID.randomUUID().toString())
 
 private fun historyToJson(items: List<HistoryEntry>): String = JSONArray().apply {
-    items.take(50).forEach { put(JSONObject().put("expression", it.expression).put("result", it.result).put("note", it.note).put("time", it.time)) }
+    items.take(50).forEach { put(JSONObject().put("expression", it.expression).put("result", it.result).put("note", it.note).put("time", it.time).put("id", it.id)) }
 }.toString()
 
 private fun historyFromJson(raw: String): List<HistoryEntry> = runCatching {
     val array = JSONArray(raw)
     (0 until array.length()).mapNotNull { index ->
         val item = array.optJSONObject(index) ?: return@mapNotNull null
-        HistoryEntry(item.optString("expression"), item.optString("result"), item.optString("note"), item.optLong("time"))
+        HistoryEntry(item.optString("expression"), item.optString("result"), item.optString("note"), item.optLong("time"), item.optString("id").ifBlank { UUID.randomUUID().toString() })
     }.take(50)
 }.getOrDefault(emptyList())
 
@@ -269,7 +270,7 @@ private fun CalculatorScreen(
                         }
                     }
                     LazyColumn(Modifier.heightIn(max = 168.dp)) {
-                        items(history, key = { it.time }) { item ->
+                        items(history, key = { it.id }) { item ->
                             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f).clickable { onExpression(item.expression); onResult(item.result); onEvaluated(true); onError(null) }) {
@@ -277,9 +278,9 @@ private fun CalculatorScreen(
                                         Text("= " + item.result, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                     TextButton(onClick = { clipboard.setText(AnnotatedString(MathEngine.stripCommas(item.result))) }) { Text("複製") }
-                                    TextButton(onClick = { onHistoryChanged(history.filterNot { it.time == item.time }) }) { Text("刪除") }
+                                    TextButton(onClick = { onHistoryChanged(history.filterNot { it.id == item.id }) }) { Text("刪除") }
                                 }
-                                OutlinedTextField(value = item.note, onValueChange = { note -> onHistoryChanged(history.map { if (it.time == item.time) it.copy(note = note) else it }) }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("新增備忘") }, singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
+                                OutlinedTextField(value = item.note, onValueChange = { note -> onHistoryChanged(history.map { if (it.id == item.id) it.copy(note = note) else it }) }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("新增備忘") }, singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
