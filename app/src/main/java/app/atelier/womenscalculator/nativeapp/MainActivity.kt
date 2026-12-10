@@ -23,6 +23,8 @@ import app.atelier.womenscalculator.nativeapp.core.MathEngine
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import org.json.JSONArray
+import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,6 +39,18 @@ private val Ink = Color(0xFF2A1F23)
 private val Muted = Color(0xFF8C777E)
 
 private data class HistoryEntry(val expression: String, val result: String, val time: Long = System.currentTimeMillis())
+
+private fun historyToJson(items: List<HistoryEntry>): String = JSONArray().apply {
+    items.take(50).forEach { put(JSONObject().put("expression", it.expression).put("result", it.result).put("time", it.time)) }
+}.toString()
+
+private fun historyFromJson(raw: String): List<HistoryEntry> = runCatching {
+    val array = JSONArray(raw)
+    (0 until array.length()).mapNotNull { index ->
+        val item = array.optJSONObject(index) ?: return@mapNotNull null
+        HistoryEntry(item.optString("expression"), item.optString("result"), item.optLong("time"))
+    }.take(50)
+}.getOrDefault(emptyList())
 
 @Composable
 private fun WomensCalculatorApp() {
@@ -59,7 +73,13 @@ private fun WomensCalculatorApp() {
         surface = palette.surface, onSurface = palette.text, surfaceVariant = palette.surfaceVariant,
         onSurfaceVariant = palette.muted
     )
+    var historyJson by rememberLocalString("calculator_history", "[]")
     val history = remember { mutableStateListOf<HistoryEntry>() }
+    LaunchedEffect(historyJson) {
+        val restored = historyFromJson(historyJson)
+        history.clear()
+        history.addAll(restored)
+    }
 
     MaterialTheme(colorScheme = scheme) {
         Scaffold(containerColor = palette.canvas, topBar = {
@@ -94,6 +114,7 @@ private fun WomensCalculatorApp() {
                     onScientific = { scientific = it }, onHistory = { entry ->
                         history.add(0, entry)
                         while (history.size > 50) history.removeAt(history.lastIndex)
+                        historyJson = historyToJson(history)
                     }, history = history, soundEnabled = soundEnabled,
                     onSound = { soundEnabled = !soundEnabled }
                 )
