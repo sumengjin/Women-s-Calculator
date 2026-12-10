@@ -3,23 +3,26 @@ package app.atelier.womenscalculator.nativeapp
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.atelier.womenscalculator.nativeapp.core.MathEngine
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -28,42 +31,165 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class Feature(val title: String, val subtitle: String)
+private val Rose = Color(0xFFB44B63)
+private val Canvas = Color(0xFFFAF7F5)
+private val Ink = Color(0xFF2A1F23)
+private val Muted = Color(0xFF8C777E)
+
+private data class HistoryEntry(val expression: String, val result: String, val time: Long = System.currentTimeMillis())
 
 @Composable
 private fun WomensCalculatorApp() {
-    val features = listOf(
-        Feature("計算器", "日常與科學計算"),
-        Feature("購物分帳", "折扣、稅金、小費與分攤"),
-        Feature("匯率轉換", "即時匯率與離線快取"),
-        Feature("週期估算", "週期紀錄與日期預估"),
-        Feature("健康工具", "BMI、熱量與飲水估算")
-    )
+    var selected by remember { mutableStateOf("計算器") }
+    var expression by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf("0") }
+    var evaluated by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var scientific by remember { mutableStateOf(false) }
+    var soundEnabled by remember { mutableStateOf(true) }
+    val history = remember { mutableStateListOf<HistoryEntry>() }
 
-    MaterialTheme {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Women's Calculator", style = MaterialTheme.typography.headlineMedium)
-                Text("原生 Android 版本正在建置中", style = MaterialTheme.typography.bodyLarge)
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 150.dp),
-                    contentPadding = PaddingValues(bottom = 24.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(features) { feature ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(feature.title, style = MaterialTheme.typography.titleMedium)
-                                Text(feature.subtitle, style = MaterialTheme.typography.bodySmall)
+    MaterialTheme(colorScheme = lightColorScheme(primary = Rose, background = Canvas, surface = Color.White)) {
+        Scaffold(containerColor = Canvas, topBar = {
+            Column(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 18.dp, vertical = 14.dp)) {
+                Text("Women's Calculator", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("計算器", "購物分帳", "匯率轉換", "週期估算", "健康工具").forEach { tab ->
+                        FilterChip(selected = selected == tab, onClick = { selected = tab }, label = { Text(tab, fontSize = 12.sp) })
+                    }
+                }
+            }
+        }) { padding ->
+            if (selected == "計算器") {
+                CalculatorScreen(
+                    Modifier.padding(padding), expression, result, evaluated, error, scientific,
+                    onExpression = { expression = it }, onResult = { result = it },
+                    onEvaluated = { evaluated = it }, onError = { error = it },
+                    onScientific = { scientific = it }, onHistory = { entry ->
+                        history.add(0, entry)
+                        while (history.size > 50) history.removeAt(history.lastIndex)
+                    }, history = history, soundEnabled = soundEnabled,
+                    onSound = { soundEnabled = !soundEnabled }
+                )
+            } else {
+                FeaturePlaceholder(Modifier.padding(padding), selected)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalculatorScreen(
+    modifier: Modifier, expression: String, result: String, evaluated: Boolean, error: String?,
+    scientific: Boolean, onExpression: (String) -> Unit, onResult: (String) -> Unit,
+    onEvaluated: (Boolean) -> Unit, onError: (String?) -> Unit, onScientific: (Boolean) -> Unit,
+    onHistory: (HistoryEntry) -> Unit, history: List<HistoryEntry>, soundEnabled: Boolean, onSound: () -> Unit
+) {
+    val preview = if (!evaluated) MathEngine.preview(expression) else null
+    Column(modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Surface(Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(26.dp), color = Color.White, shadowElevation = 2.dp) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("標準計算", color = Muted, fontSize = 13.sp)
+                        Row {
+                            Text(if (soundEnabled) "音效開" else "音效關", color = Rose, modifier = Modifier.clickable { onSound() }.padding(8.dp))
+                            Text(if (scientific) "基本" else "科學", color = Rose, modifier = Modifier.clickable { onScientific(!scientific) }.padding(8.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(28.dp))
+                    Text(expression.ifBlank { "0" }, Modifier.fillMaxWidth(), color = Ink, fontSize = 28.sp, textAlign = TextAlign.End, fontFamily = FontFamily.Monospace)
+                    Spacer(Modifier.height(12.dp))
+                    Text(error ?: preview ?: result, Modifier.fillMaxWidth(), color = if (error != null) Rose else Muted, fontSize = 34.sp, textAlign = TextAlign.End, fontWeight = FontWeight.Medium, fontFamily = FontFamily.Monospace)
+                }
+                if (history.isNotEmpty()) {
+                    Divider(color = Color(0xFFE9DFE0))
+                    Text("最近紀錄", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+                    LazyColumn(Modifier.heightIn(max = 84.dp)) {
+                        items(history.take(3)) { item ->
+                            Row(Modifier.fillMaxWidth().clickable {
+                                onExpression(item.expression); onResult(item.result); onEvaluated(true); onError(null)
+                            }.padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(item.expression, color = Muted, fontSize = 12.sp, maxLines = 1)
+                                Text(item.result, color = Ink, fontSize = 12.sp)
                             }
                         }
                     }
                 }
             }
         }
+        Spacer(Modifier.height(12.dp))
+        if (scientific) {
+            val sci = listOf("(", ")", "√(", "π", "x²", "1/x", "%", "⌫")
+            KeyGrid(sci, 4, Modifier.height(52.dp)) { key ->
+                when (key) {
+                    "⌫" -> { onExpression(expression.dropLast(1)); onError(null); onEvaluated(false) }
+                    "x²" -> { val base = if (evaluated) MathEngine.stripCommas(result) else expression.ifBlank { "0" }; onExpression("($base)^2"); onEvaluated(false) }
+                    "1/x" -> { onExpression("1÷(${if (evaluated) MathEngine.stripCommas(result) else expression.ifBlank { "0" }})"); onEvaluated(false) }
+                    else -> { onExpression(if (evaluated && key in listOf("(", "√(", "π")) key else expression + key); onEvaluated(false); onError(null) }
+                }
+            }
+            Spacer(Modifier.height(7.dp))
+        }
+        val keys = listOf("AC", "±", "%", "÷", "7", "8", "9", "×", "4", "5", "6", "−", "1", "2", "3", "+", "0", ".", "⌫", "=")
+        KeyGrid(keys, 4, Modifier.weight(1f)) { key ->
+            onError(null)
+            when (key) {
+                "AC" -> { onExpression(""); onResult("0"); onEvaluated(false) }
+                "⌫" -> { if (evaluated) { onExpression(""); onResult("0"); onEvaluated(false) } else onExpression(expression.dropLast(1)) }
+                "±" -> onExpression(if (expression.startsWith("−")) expression.drop(1) else if (expression.isBlank()) "−" else "−($expression)")
+                "%" -> { onExpression((if (evaluated) MathEngine.stripCommas(result) else expression) + "%"); onEvaluated(false) }
+                "=" -> runCatching {
+                    val value = MathEngine.evaluate(expression)
+                    val formatted = MathEngine.format(value)
+                    onResult(formatted); onExpression(expression); onEvaluated(true)
+                    onHistory(HistoryEntry(expression, formatted))
+                }.onFailure { onError(it.message ?: "計算錯誤") }
+                "+", "−", "×", "÷" -> {
+                    val source = if (evaluated) MathEngine.stripCommas(result) else expression
+                    onExpression(if (source.isBlank()) if (key == "−") "−" else "0$key" else if (source.last() in "+−×÷") source.dropLast(1) + key else source + key)
+                    onEvaluated(false)
+                }
+                else -> {
+                    if (evaluated) { onExpression(if (key == ".") "0." else key); onEvaluated(false) }
+                    else if (key == "." && expression.substringAfterLast(Regex("[+−×÷()]")).contains(".")) Unit
+                    else onExpression(if (expression == "0" && key != ".") key else expression + key)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KeyGrid(keys: List<String>, columns: Int, modifier: Modifier = Modifier, onKey: (String) -> Unit) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        keys.chunked(columns).forEach { row ->
+            Row(Modifier.weight(1f, fill = true), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                row.forEach { key ->
+                    val utility = key in listOf("AC", "±", "%", "⌫", "(", ")")
+                    val operator = key in listOf("÷", "×", "−", "+", "=")
+                    Surface(
+                        Modifier.weight(1f).fillMaxHeight().clickable { onKey(key) },
+                        shape = RoundedCornerShape(17.dp),
+                        color = when { key == "=" -> Rose; operator -> Color(0xFFF5E9EC); utility -> Color(0xFFF2ECEB); else -> Color.White }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(key, color = if (key == "=") Color.White else if (operator) Rose else Ink, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeaturePlaceholder(modifier: Modifier, title: String) {
+    Column(modifier.fillMaxSize().padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(title, color = Ink, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
+        Text("此功能正在從 RouguangCalculate 移植為原生 Kotlin 模組。", color = Muted, fontSize = 14.sp)
+        Text("保留原始計算規則與本機資料設計；匯率功能會支援即時網路、離線快取與手動更新。", color = Ink, fontSize = 14.sp)
     }
 }
