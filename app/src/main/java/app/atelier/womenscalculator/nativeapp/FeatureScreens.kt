@@ -292,8 +292,17 @@ private fun ShoppingScreen(onSaveToHistory: (String, String, String) -> Unit) {
                 }
                 OutlinedButton(onClick = {
                     onSaveToHistory("聚餐分帳 · $peopleCount 人 · $billCurrency", "${billMeta.symbol} ${money(split, billCurrency, splitDecimals)}／人", "聚餐分帳")
-                    val homeEquivalent = if (billCurrency != homeCurrency) "\n約合 $homeCurrency：${homeMeta.symbol} ${money(ExchangeRateMath.convert(split, market, billCurrency, homeCurrency), homeCurrency)} / 人" else ""
-                    clipboard.setText(AnnotatedString("聚餐分帳明細 ($billCurrency)\n帳單小計：${money(billSubtotal, billCurrency)}\n稅金：${money(billTaxAmount, billCurrency)}\n小費：${money(billTipAmount, billCurrency)}\n總計：${money(totalBill, billCurrency)}\n分攤人數：$peopleCount\n每人應付：${money(split, billCurrency, splitDecimals)}$homeEquivalent"))
+                    val detail = buildString {
+                        append("聚餐分帳明細 ($billCurrency)\n")
+                        append("帳單小計：${money(billSubtotal, billCurrency)}\n")
+                        if (localTaxPercent > 0) append("稅金 (${localTaxPercent}%)：${money(billTaxAmount, billCurrency)}\n")
+                        append("小費 / 服務費 (${activeTip}%)：${money(billTipAmount, billCurrency)}\n")
+                        append("含稅費總計：${money(totalBill, billCurrency)}\n")
+                        append("分攤人數：$peopleCount 位\n")
+                        append("每人應付：${money(split, billCurrency, splitDecimals)}")
+                        if (billCurrency != homeCurrency) append("\n約合 $homeCurrency：${homeMeta.symbol} ${money(ExchangeRateMath.convert(split, market, billCurrency, homeCurrency), homeCurrency)} / 人")
+                    }
+                    clipboard.setText(AnnotatedString(detail))
                 }, modifier = Modifier.fillMaxWidth()) { Text("複製分帳明細") }
                 Text("總計金額：${billMeta.symbol} ${money(totalBill, billCurrency)}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Text("小費 ${activeTip}%：${billMeta.symbol} ${money(billTipAmount, billCurrency)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
