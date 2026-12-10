@@ -201,7 +201,7 @@ private fun CalculatorScreen(
                     onEvaluated(false)
                 }
             }
-            "=" -> runCatching {
+            "=" -> if (expression.isBlank()) Unit else runCatching {
                 val value = MathEngine.evaluate(expression)
                 val formatted = MathEngine.format(value)
                 onResult(formatted); onExpression(expression); onEvaluated(true)
@@ -209,13 +209,25 @@ private fun CalculatorScreen(
             }.onFailure { onError(it.message ?: "計算錯誤") }
             "+", "−", "×", "÷" -> {
                 val source = if (evaluated) MathEngine.stripCommas(result) else expression
-                onExpression(if (source.isBlank()) if (key == "−") "−" else "0$key" else if (source.last() in "+−×÷") source.dropLast(1) + key else source + key)
+                val nextExpression = when {
+                    source.isBlank() -> if (key == "−") "−" else "0$key"
+                    source.last() == '(' && key != "−" -> source
+                    source.last() in "+−×÷" -> source.dropLast(1) + key
+                    else -> source + key
+                }
+                onExpression(nextExpression)
                 onEvaluated(false)
             }
             else -> {
-                if (evaluated) { onExpression(if (key == ".") "0." else key); onEvaluated(false) }
-                else if (key == "." && expression.split(Regex("[+−×÷()^√%]")).last().contains(".")) Unit
-                else onExpression(if (expression == "0" && key != ".") key else expression + key)
+                if (evaluated) {
+                    val initial = if (key == ".") "0." else key
+                    onExpression(initial); onResult(initial); onEvaluated(false)
+                } else if (key == ".") {
+                    val lastSegment = expression.split(Regex("[+−×÷()^√]")).last()
+                    if (!lastSegment.contains(".")) onExpression(if (lastSegment.isEmpty()) expression + "0." else expression + ".")
+                } else {
+                    onExpression(if (expression == "0") key else expression + key)
+                }
             }
         }
     }
