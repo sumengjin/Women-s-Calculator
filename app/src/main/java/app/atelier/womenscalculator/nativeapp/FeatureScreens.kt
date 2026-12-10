@@ -329,8 +329,16 @@ private fun WellnessScreen() {
                     NumberField("年齡", age, { age = it }, Modifier.weight(1f))
                 }
                 Text("日常活動量")
-                listOf(1.2f to "久坐", 1.375f to "輕度", 1.55f to "中度", 1.725f to "高度").forEach { (factor, label) ->
-                    Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(activity == factor, { activityText = factor.toString() }); Text("$label（$factor）") }
+                listOf(
+                    1.2f to "久坐辦公（少運動）",
+                    1.375f to "輕度活動（每週 1–3 天）",
+                    1.55f to "中度運動（每週 3–5 天）",
+                    1.725f to "高度運動（每週 6–7 天）"
+                ).forEach { (factor, label) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = activity == factor, onClick = { activityText = factor.toString() })
+                        Text(label)
+                    }
                 }
                 Text("BMI：%.1f · %s".format(java.util.Locale.US, metrics.bmi, bmiLabel), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 val heightMeters = (height.toDoubleOrNull() ?: 160.0) / 100.0
@@ -346,19 +354,40 @@ private fun WellnessScreen() {
                 Text("建議參考目標：${metrics.waterTargetMl} ml")
                 LinearProgressIndicator(progress = { (water.toFloat() / metrics.waterTargetMl.coerceAtLeast(1)).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
                 Text("$water ml · ${(water * 100 / metrics.waterTargetMl.coerceAtLeast(1)).coerceAtMost(100)}%")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { waterRecord = "$todayKey|${(water - 250).coerceAtLeast(0)}" }) { Text("−250 ml") }
-                    Button(onClick = { waterRecord = "$todayKey|${water + 250}" }) { Text("+250 ml") }
-                    OutlinedButton(onClick = { waterRecord = "$todayKey|0" }) { Text("歸零") }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { waterRecord = "$todayKey|${water + 250}" }, modifier = Modifier.weight(1f)) { Text("+250 ml") }
+                    Button(onClick = { waterRecord = "$todayKey|${water + 500}" }, modifier = Modifier.weight(1f)) { Text("+500 ml") }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { waterRecord = "$todayKey|${(water - 250).coerceAtLeast(0)}" }, modifier = Modifier.weight(1f)) { Text("−250 ml") }
+                    OutlinedButton(onClick = { waterRecord = "$todayKey|0" }, modifier = Modifier.weight(1f)) { Text("歸零") }
                 }
             }
         }
         item {
             SectionCard("容量與鞋碼換算") {
-                NumberField("毫升 ml", ml, { ml = it; it.toDoubleOrNull()?.let { n -> oz = "%.2f".format(java.util.Locale.US, WellnessMath.mlToOz(n)) } })
-                NumberField("液量盎司 fl oz", oz, { oz = it; it.toDoubleOrNull()?.let { n -> ml = "%.1f".format(java.util.Locale.US, WellnessMath.ozToMl(n)) } })
+                NumberField("毫升 ml", ml, {
+                    ml = it
+                    val amount = it.toDoubleOrNull()
+                    oz = amount?.let { value -> "%.2f".format(java.util.Locale.US, WellnessMath.mlToOz(value)) } ?: ""
+                })
+                NumberField("液量盎司 fl oz", oz, {
+                    oz = it
+                    val amount = it.toDoubleOrNull()
+                    ml = amount?.let { value -> "%.1f".format(java.util.Locale.US, WellnessMath.ozToMl(value)) } ?: ""
+                })
                 NumberField("腳長 cm", shoe, { shoe = it })
-                val cm = shoe.toDoubleOrNull() ?: 23.5
+                val cm = (shoe.toDoubleOrNull() ?: 23.5).coerceIn(21.5, 26.5)
+                Slider(
+                    value = cm.toFloat(),
+                    onValueChange = { shoe = "%.1f".format(java.util.Locale.US, it) },
+                    valueRange = 21.5f..26.5f,
+                    steps = 9
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("21.5 cm", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("26.5 cm", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Text("女鞋參考：EU ${WellnessMath.shoeEu(cm)} · US ${"%.1f".format(java.util.Locale.US, WellnessMath.shoeUsWomen(cm))}")
                 Text("鞋碼因品牌與版型不同，請以實際試穿為準。", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
