@@ -129,7 +129,7 @@ object WaterIntakeLog {
             .coerceIn(0L, MAX_DAILY_ML.toLong()).toInt()
         records[date] = next
         val earliest = date.minusDays(RETENTION_DAYS - 1)
-        records.keys.removeAll { it.isBefore(earliest) || it.isAfter(date) }
+        records.keys.removeAll { it.isBefore(earliest) }
         return records.toSortedMap().entries.joinToString(";") { (day, amount) -> "$day=$amount" }
     }
 }
