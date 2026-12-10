@@ -38,11 +38,7 @@ object MathEngine {
         require(value.isFinite()) { "數值超出範圍" }
         val n = clean(value)
         if (kotlin.math.abs(n) >= 1e12 || (kotlin.math.abs(n) > 0 && kotlin.math.abs(n) < 1e-9)) {
-            val scientific = String.format(java.util.Locale.US, "%.6e", n).replace(Regex("\\.?0+e"), "e")
-            return Regex("e([+-])0+(\\d+)").replace(scientific) { match ->
-                val exponent = match.groupValues[2].trimStart('0').ifEmpty { "0" }
-                "e${match.groupValues[1]}${exponent}"
-            }
+            return String.format(java.util.Locale.US, "%.6e", n).replace(Regex("\\.?0+e"), "e")
         }
         val plain = BigDecimal.valueOf(n).stripTrailingZeros().toPlainString()
         val parts = plain.split(".")
