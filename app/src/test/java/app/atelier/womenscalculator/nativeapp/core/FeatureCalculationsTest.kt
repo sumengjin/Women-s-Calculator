@@ -4,6 +4,10 @@ import org.junit.Test
 import java.time.LocalDate
 class FeatureCalculationsTest {
  @Test fun currencyUsesUsdPivot() { val s=RateSnapshot(mapOf("USD" to 1.0,"JPY" to 150.0,"EUR" to .9),"today",1L,RateSource.LIVE); assertEquals(166.6666666667,ExchangeRateMath.convert(1.0,s,"EUR","JPY"),.0001) }
+ @Test fun unsupportedCurrencyDoesNotSilentlyReturnOneToOne() {
+  val s = RateSnapshot(mapOf("USD" to 1.0, "JPY" to 150.0), "today", 1L, RateSource.LIVE)
+  org.junit.Assert.assertThrows(IllegalStateException::class.java) { ExchangeRateMath.rate(s, "USD", "XYZ") }
+ }
  @Test fun shoppingDiscountTaxAndSplit() { assertEquals(88.0,ShoppingMath.discount(100.0,20.0,10.0).finalPrice,.0001); assertEquals(30.0,ShoppingMath.split(100.0,10.0,10.0,4,SplitRounding.EXACT),.0001) }
  @Test fun shoppingThresholdAndTaxRefundAreAppliedAfterDiscount() {
   val threshold = ShoppingMath.discount(250.0, 20.0, 0.0, 100.0, 10.0)

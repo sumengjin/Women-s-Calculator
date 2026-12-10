@@ -48,10 +48,10 @@ private fun NumberField(label: String, value: String, onValue: (String) -> Unit,
 }
 
 @Composable
-private fun CurrencyPicker(label: String, selected: String, onSelected: (String) -> Unit) {
+private fun CurrencyPicker(label: String, selected: String, onSelected: (String) -> Unit, modifier: Modifier = Modifier) {
     var expanded by remember { mutableStateOf(false) }
-    Box {
-        OutlinedButton(onClick = { expanded = true }) { Text("$label：$selected") }
+    Box(modifier) {
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text("$label：$selected", maxLines = 1) }
         DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
             CurrencyCatalog.all.forEach { currency ->
                 DropdownMenuItem(text = { Text("${currency.code} · ${currency.name}") }, onClick = { onSelected(currency.code); expanded = false })
@@ -102,16 +102,19 @@ private fun CurrencyScreen(onSaveToHistory: (String, String, String) -> Unit) {
                 warning?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
                 NumberField("換算金額", amount, { amount = it })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CurrencyPicker("來源", from) { from = it }
-                    TextButton(onClick = {
+                    CurrencyPicker("來源", from, { from = it }, Modifier.weight(1f))
+                    CurrencyPicker("目標", to, { to = it }, Modifier.weight(1f))
+                }
+                OutlinedButton(
+                    onClick = {
                         val oldFrom = from
                         from = to
                         to = oldFrom
                         val rate = customRate.toDoubleOrNull()
                         if (rate != null && rate > 0) customRate = (1.0 / rate).toString()
-                    }) { Text("⇄") }
-                    CurrencyPicker("目標", to) { to = it }
-                }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("⇄ 交換來源與目標幣別") }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(customEnabled, { customEnabledRaw = it.toString() })
                     Text("使用自訂刷卡匯率")

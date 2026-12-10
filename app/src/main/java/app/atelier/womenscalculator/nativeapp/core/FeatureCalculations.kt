@@ -29,8 +29,11 @@ object ExchangeRateMath {
     val fallback = mapOf("USD" to 1.0, "EUR" to .94, "JPY" to 154.5, "KRW" to 1395.0, "GBP" to .79, "TWD" to 32.5, "HKD" to 7.78, "CNY" to 7.24, "SGD" to 1.34, "THB" to 34.8, "AUD" to 1.54, "CAD" to 1.4, "CHF" to .88, "MYR" to 4.47, "VND" to 25400.0, "NZD" to 1.7, "PHP" to 58.8, "IDR" to 15900.0, "INR" to 84.4)
     fun rate(snapshot: RateSnapshot, from: String, to: String): Double {
         if (from == to) return 1.0
-        val a = snapshot.rates[from] ?: fallback[from] ?: return 1.0
-        val b = snapshot.rates[to] ?: fallback[to] ?: return 1.0
+        val a = snapshot.rates[from] ?: fallback[from]
+            ?: error("不支援的來源幣別：$from")
+        val b = snapshot.rates[to] ?: fallback[to]
+            ?: error("不支援的目標幣別：$to")
+        require(a.isFinite() && a > 0 && b.isFinite() && b > 0) { "匯率資料無效" }
         return b / a
     }
     fun convert(amount: Double, snapshot: RateSnapshot, from: String, to: String) = amount * rate(snapshot, from, to)
