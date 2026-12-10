@@ -92,7 +92,7 @@ private fun CurrencyScreen(onSaveToHistory: (String, String, String) -> Unit) {
     }
     val value = amount.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
     val marketRate = ExchangeRateMath.rate(snapshot, from, to)
-    val custom = customRate.toDoubleOrNull()?.takeIf { it > 0 }
+    val custom = customRate.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }
     val converted = if (customEnabled && custom != null) value * custom else ExchangeRateMath.convert(value, snapshot, from, to)
     val target = CurrencyCatalog.get(to)
     val sourceLabel = when (snapshot.source) { RateSource.LIVE -> "即時市場匯率"; RateSource.CACHE -> "本機快取匯率"; RateSource.FALLBACK -> "離線基準匯率" }
@@ -134,7 +134,12 @@ private fun CurrencyScreen(onSaveToHistory: (String, String, String) -> Unit) {
                     })
                     Text("使用自訂刷卡匯率")
                 }
-                if (customEnabled) NumberField("1 $from = ? $to", customRate, { customRate = it })
+                if (customEnabled) {
+                    NumberField("1 $from = ? $to", customRate, { customRate = it })
+                    if (custom == null) {
+                        Text("請輸入大於 0 的有效匯率；目前結果暫以市場匯率計算。", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                    }
+                }
                 Text("${target.symbol} ${money(converted, to)}", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 Text(if (customEnabled && custom != null) "自訂匯率：1 $from = $custom $to" else "市場匯率：1 $from = ${money(marketRate, to)} $to", fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
