@@ -61,4 +61,12 @@ class MathEngineTest {
         assertEquals("1e-10", MathEngine.format(1.0e-10))
         assertEquals("0", MathEngine.format(1.0e-15))
     }
+
+    @Test fun scientificNotationCanBeParsedAndUsedInFurtherCalculations() {
+        assertEquals(1.0e12, MathEngine.evaluate("1e+12"), 0.0)
+        assertEquals(1.0e-10, MathEngine.evaluate("1E-10"), 0.0)
+        assertEquals(1.0e12, MathEngine.evaluate("1e+12+1"), 0.0)
+        assertEquals(1.0, MathEngine.evaluate("1e-10×1e10"), 0.0)
+        assertThrows(IllegalArgumentException::class.java) { MathEngine.evaluate("1e+") }
+    }
 }
