@@ -304,14 +304,22 @@ private fun CalculatorScreen(
                         items(history, key = { it.id }) { item ->
                             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f).clickable { onExpression(item.expression); onResult(item.result); onEvaluated(true); onError(null) }) {
+                                    Column(Modifier.weight(1f).clickable {
+                                        val raw = MathEngine.stripCommas(item.result)
+                                        if (evaluated || expression.isBlank()) {
+                                            onExpression(raw); onResult(item.result); onEvaluated(false)
+                                        } else {
+                                            onExpression(expression + raw); onEvaluated(false)
+                                        }
+                                        onError(null)
+                                    }) {
                                         Text(item.expression, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, maxLines = 1)
                                         Text("= " + item.result, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                     TextButton(onClick = { clipboard.setText(AnnotatedString(MathEngine.stripCommas(item.result))) }) { Text("複製") }
                                     TextButton(onClick = { onHistoryChanged(history.filterNot { it.id == item.id }) }) { Text("刪除") }
                                 }
-                                OutlinedTextField(value = item.note, onValueChange = { note -> onHistoryChanged(history.map { if (it.id == item.id) it.copy(note = note) else it }) }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("新增備忘") }, singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
+                                OutlinedTextField(value = item.note, onValueChange = { note -> onHistoryChanged(history.map { if (it.id == item.id) it.copy(note = note.take(32)) else it }) }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("新增備忘") }, singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
