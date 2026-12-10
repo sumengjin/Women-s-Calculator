@@ -199,7 +199,8 @@ private fun ShoppingScreen(onSaveToHistory: (String, String, String) -> Unit) {
     val d = ShoppingMath.discount(price.toDoubleOrNull() ?: 0.0, discount.toDoubleOrNull() ?: 0.0, tax.toDoubleOrNull() ?: 0.0, threshold.toDoubleOrNull() ?: 0.0, rebate.toDoubleOrNull() ?: 0.0)
     val splitMode = when (rounding) { "nearest" -> SplitRounding.NEAREST; "ceil" -> SplitRounding.ROUND_UP; else -> SplitRounding.EXACT }
     val splitDecimals = if (rounding == "exact") billMeta.decimals else 0
-    val split = ShoppingMath.split(bill.toDoubleOrNull() ?: 0.0, billTax.toDoubleOrNull() ?: 0.0, activeTip, people.toIntOrNull() ?: 1, splitMode)
+    val peopleCount = (people.toIntOrNull() ?: 4).coerceIn(1, 30)
+    val split = ShoppingMath.split(bill.toDoubleOrNull() ?: 0.0, billTax.toDoubleOrNull() ?: 0.0, activeTip, peopleCount, splitMode)
     val fold = (100.0 - (discount.toDoubleOrNull() ?: 0.0)) / 10.0
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
@@ -250,7 +251,14 @@ private fun ShoppingScreen(onSaveToHistory: (String, String, String) -> Unit) {
                     }
                 }
                 if (tipRate == "-1") NumberField("自訂小費 %", customTip, { customTip = it })
-                NumberField("分攤人數", people, { people = it })
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("分攤人數")
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedButton(onClick = { people = (peopleCount - 1).coerceAtLeast(1).toString() }, enabled = peopleCount > 1) { Text("−") }
+                        Text("$peopleCount 位", fontWeight = FontWeight.SemiBold)
+                        OutlinedButton(onClick = { people = (peopleCount + 1).coerceAtMost(30).toString() }, enabled = peopleCount < 30) { Text("+") }
+                    }
+                }
                 Text("每人應付", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("${billMeta.symbol} ${money(split, billCurrency, splitDecimals)}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 if (billCurrency != homeCurrency) Text("約合 ${homeMeta.symbol} ${money(ExchangeRateMath.convert(split, market, billCurrency, homeCurrency), homeCurrency)} $homeCurrency／人", fontSize = 13.sp)
@@ -260,7 +268,7 @@ private fun ShoppingScreen(onSaveToHistory: (String, String, String) -> Unit) {
                     FilterChip(rounding == "ceil", { rounding = "ceil" }, label = { Text("無條件進位") })
                 }
                 OutlinedButton(onClick = {
-                    onSaveToHistory("聚餐分帳 · $people 人 · $billCurrency", "${billMeta.symbol} ${money(split, billCurrency, splitDecimals)}／人", "聚餐分帳")
+                    onSaveToHistory("聚餐分帳 · $peopleCount 人 · $billCurrency", "${billMeta.symbol} ${money(split, billCurrency, splitDecimals)}／人", "聚餐分帳")
                     val subtotal = bill.toDoubleOrNull() ?: 0.0
                     val taxValue = subtotal * (billTax.toDoubleOrNull() ?: 0.0) / 100.0
                     val tipValue = subtotal * activeTip / 100.0
@@ -360,7 +368,7 @@ private fun WellnessScreen() {
                     }
                 }
                 Text("BMI：%.1f · %s".format(java.util.Locale.US, metrics.bmi, bmiLabel), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                val heightMeters = (height.toDoubleOrNull() ?: 160.0) / 100.0
+                val heightMeters = (height.toDoubleOrNull() ?: 160.0).coerceIn(100.0, 220.0) / 100.0
                 Text("BMI 18.5–24 的參考體重：約 %.1f–%.1f kg".format(java.util.Locale.US, 18.5 * heightMeters * heightMeters, 24.0 * heightMeters * heightMeters), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("基礎代謝 BMR：${metrics.bmr} kcal／日")
                 Text("每日總消耗 TDEE：約 ${metrics.tdee} kcal／日")
