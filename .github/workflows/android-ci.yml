@@ -18,12 +18,6 @@ jobs:
   test:
     name: Validate native Android source (no APK)
     runs-on: ubuntu-latest
-    # The shared signing identity is injected only as environment secrets.
-    # This workflow still runs tests only; it never assembles or uploads an APK.
-    env:
-      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
