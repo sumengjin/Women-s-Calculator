@@ -17,6 +17,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalView
+import android.view.SoundEffectConstants
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -156,7 +158,8 @@ private fun CalculatorScreen(
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                         Text("標準計算", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-                        Row {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { clipboard.setText(AnnotatedString(MathEngine.stripCommas(if (evaluated) result else preview ?: expression.ifBlank { result }))) }) { Text("複製數值") }
                             Text(if (soundEnabled) "音效開" else "音效關", color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable { onSound() }.padding(8.dp))
                             Text(if (scientific) "基本" else "科學", color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable { onScientific(!scientific) }.padding(8.dp))
                         }
@@ -196,7 +199,7 @@ private fun CalculatorScreen(
         Spacer(Modifier.height(12.dp))
         if (scientific) {
             val sci = listOf("(", ")", "√(", "π", "x²", "1/x", "%", "⌫")
-            KeyGrid(sci, 4, Modifier.height(52.dp)) { key ->
+            KeyGrid(sci, 4, Modifier.height(52.dp), soundEnabled = soundEnabled) { key ->
                 when (key) {
                     "⌫" -> { onExpression(expression.dropLast(1)); onError(null); onEvaluated(false) }
                     "x²" -> { val base = if (evaluated) MathEngine.stripCommas(result) else expression.ifBlank { "0" }; onExpression("($base)^2"); onEvaluated(false) }
@@ -207,7 +210,7 @@ private fun CalculatorScreen(
             Spacer(Modifier.height(7.dp))
         }
         val keys = listOf("AC", "±", "%", "÷", "7", "8", "9", "×", "4", "5", "6", "−", "1", "2", "3", "+", "0", ".", "⌫", "=")
-        KeyGrid(keys, 4, Modifier.weight(1f)) { key ->
+        KeyGrid(keys, 4, Modifier.weight(1f), soundEnabled = soundEnabled) { key ->
             onError(null)
             when (key) {
                 "AC" -> { onExpression(""); onResult("0"); onEvaluated(false) }
@@ -236,7 +239,8 @@ private fun CalculatorScreen(
 }
 
 @Composable
-private fun KeyGrid(keys: List<String>, columns: Int, modifier: Modifier = Modifier, onKey: (String) -> Unit) {
+private fun KeyGrid(keys: List<String>, columns: Int, modifier: Modifier = Modifier, soundEnabled: Boolean = true, onKey: (String) -> Unit) {
+    val view = LocalView.current
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         keys.chunked(columns).forEach { row ->
             Row(Modifier.weight(1f, fill = true), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -244,7 +248,7 @@ private fun KeyGrid(keys: List<String>, columns: Int, modifier: Modifier = Modif
                     val utility = key in listOf("AC", "±", "%", "⌫", "(", ")")
                     val operator = key in listOf("÷", "×", "−", "+", "=")
                     Surface(
-                        Modifier.weight(1f).fillMaxHeight().clickable { onKey(key) },
+                        Modifier.weight(1f).fillMaxHeight().clickable { if (soundEnabled) view.playSoundEffect(SoundEffectConstants.CLICK); onKey(key) },
                         shape = RoundedCornerShape(17.dp),
                         color = when { key == "=" -> MaterialTheme.colorScheme.primary; operator -> MaterialTheme.colorScheme.surfaceVariant; utility -> MaterialTheme.colorScheme.surfaceVariant; else -> MaterialTheme.colorScheme.surface }
                     ) {
