@@ -16,11 +16,11 @@ android {
  }
  // This project has its own signing key. Never commit the keystore or passwords.
  // GitHub Actions secrets (or local environment variables) are read only when all
- // three values are present. DROIDPY_KEY_PASSWORD is intentionally used for both
+ // three values are present. ANDROID_KEY_PASSWORD is intentionally used for both
  // storePassword and keyPassword, as configured for this project.
- val signingKeyBase64 = System.getenv("SIGNING_KEY_BASE64")
- val signingKeyAlias = System.getenv("DROIDPY_KEY_ALIAS")
- val signingKeyPassword = System.getenv("DROIDPY_KEY_PASSWORD")
+ val signingKeyBase64 = System.getenv("ANDROID_KEYSTORE_BASE64")
+ val signingKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
+ val signingKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
  val hasReleaseSigning = listOf(signingKeyBase64, signingKeyAlias, signingKeyPassword).all { !it.isNullOrBlank() }
 
  if (hasReleaseSigning) {
