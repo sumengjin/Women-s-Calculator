@@ -437,7 +437,7 @@ private fun CalculatorScreen(
         if (scientific) {
             val sci = listOf("(", ")", "√(", "π", "x²", "1/x", "%", "⌫")
             KeyGrid(sci, 4, Modifier.height(52.dp)) { key ->
-                playCalculatorKeySound(key, soundEnabled)
+                if (key !in listOf("⌫", "%")) playCalculatorKeySound(key, soundEnabled)
                 onError(null)
                 when (key) {
                     "⌫", "%" -> basicKeyHandler(key)
