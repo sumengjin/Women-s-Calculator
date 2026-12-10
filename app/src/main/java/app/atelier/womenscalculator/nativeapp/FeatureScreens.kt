@@ -22,10 +22,10 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @Composable
-fun FeatureScreen(title: String) {
+fun FeatureScreen(title: String, onSaveToHistory: (String, String, String) -> Unit) {
     when (title) {
-        "匯率轉換" -> CurrencyScreen()
-        "購物分帳" -> ShoppingScreen()
+        "匯率轉換" -> CurrencyScreen(onSaveToHistory)
+        "購物分帳" -> ShoppingScreen(onSaveToHistory)
         "週期估算" -> CycleScreen()
         "健康工具" -> WellnessScreen()
         else -> Text(title)
@@ -61,7 +61,7 @@ private fun CurrencyPicker(label: String, selected: String, onSelected: (String)
 }
 
 @Composable
-private fun CurrencyScreen() {
+private fun CurrencyScreen(onSaveToHistory: (String, String, String) -> Unit) {
     val context = LocalContext.current
     val repository = remember(context) { ExchangeRateRepository(context) }
     val scope = rememberCoroutineScope()
@@ -120,6 +120,9 @@ private fun CurrencyScreen() {
                 Text("${target.symbol} ${money(converted, to)}", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 Text(if (customEnabled && custom != null) "自訂匯率：1 $from = $custom $to" else "市場匯率：1 $from = ${money(marketRate, to)} $to", fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        onSaveToHistory("$amount $from → $to", "${money(converted, to)} $to", "匯率換算")
+                    }, enabled = value > 0) { Text("存入紀錄") }
                     Button(onClick = { refresh() }, enabled = !loading, modifier = Modifier.weight(1f)) { Text(if (loading) "更新中…" else "更新即時匯率") }
                     OutlinedButton(onClick = { clipboard.setText(AnnotatedString("$amount $from = ${money(converted, to)} $to")) }) { Text("複製") }
                 }
@@ -147,7 +150,13 @@ private fun money(value: Double, code: String): String {
 }
 
 @Composable
-private fun ShoppingScreen() {
+private fun ShoppingScreen(onSaveToHistory: (String, String, String) -> Unit) {
+    val context = LocalContext.current
+    val repository = remember(context) { ExchangeRateRepository(context) }
+    var market by remember { mutableStateOf(RateSnapshot(ExchangeRateMath.fallback, "離線預設基準", 0L, RateSource.FALLBACK)) }
+    var homeCurrency by rememberLocalString("shop_home_currency", "TWD")
+    LaunchedEffect(repository) { market = repository.load().snapshot }
+    val homeMeta = CurrencyCatalog.get(homeCurrency)
     var currency by rememberLocalString("shop_currency", "USD")
     var price by rememberLocalString("shop_price", "120")
     var discount by rememberLocalString("shop_discount", "20")
@@ -172,6 +181,12 @@ private fun ShoppingScreen() {
     val fold = (100.0 - (discount.toDoubleOrNull() ?: 0.0)) / 10.0
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
+            SectionCard("旅行與海淘參考幣別") {
+                Text("折扣與分帳結果會同步顯示約合金額，使用目前可用的市場匯率。", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                CurrencyPicker("參考本國幣別", homeCurrency) { homeCurrency = it }
+            }
+        }
+        item {
             SectionCard("全球購物折扣與稅金") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(discountMode == "off", { discountMode = "off" }, label = { Text("% OFF") })
@@ -194,7 +209,11 @@ private fun ShoppingScreen() {
                 Text("稅金／退稅：${meta.symbol} ${money(d.taxAmount, currency)}")
                 Text("最終應付", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("${meta.symbol} ${money(d.finalPrice, currency)}", fontSize = 28.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                if (currency != homeCurrency) Text("約合 ${homeMeta.symbol} ${money(ExchangeRateMath.convert(d.finalPrice, market, currency, homeCurrency), homeCurrency)} $homeCurrency", fontSize = 13.sp)
                 Text("相較原價節省 ${String.format(java.util.Locale.US, "%.1f", d.effectiveDiscountPercent)}%", fontSize = 12.sp)
+                OutlinedButton(onClick = {
+                    onSaveToHistory("${meta.symbol}${money(price.toDoubleOrNull() ?: 0.0, currency)} · 折扣與稅務", "${meta.symbol} ${money(d.finalPrice, currency)}", "全球購物折扣")
+                }, enabled = (price.toDoubleOrNull() ?: 0.0) > 0) { Text("存入計算紀錄") }
             }
         }
         item {
@@ -212,12 +231,14 @@ private fun ShoppingScreen() {
                 NumberField("分攤人數", people, { people = it })
                 Text("每人應付", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("${billMeta.symbol} ${money(split, billCurrency)}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                if (billCurrency != homeCurrency) Text("約合 ${homeMeta.symbol} ${money(ExchangeRateMath.convert(split, market, billCurrency, homeCurrency), homeCurrency)} $homeCurrency／人", fontSize = 13.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(rounding == "exact", { rounding = "exact" }, label = { Text("精確") })
                     FilterChip(rounding == "nearest", { rounding = "nearest" }, label = { Text("四捨五入") })
                     FilterChip(rounding == "ceil", { rounding = "ceil" }, label = { Text("無條件進位") })
                 }
                 OutlinedButton(onClick = {
+                    onSaveToHistory("聚餐分帳 · $people 人 · $billCurrency", "${billMeta.symbol} ${money(split, billCurrency)}／人", "聚餐分帳")
                     val subtotal = bill.toDoubleOrNull() ?: 0.0
                     val taxValue = subtotal * (billTax.toDoubleOrNull() ?: 0.0) / 100.0
                     val tipValue = subtotal * activeTip / 100.0
