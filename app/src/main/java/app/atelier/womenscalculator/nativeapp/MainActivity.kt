@@ -16,6 +16,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusable
+import androidx.compose.ui.input.key.nativeKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalView
 import android.view.SoundEffectConstants
@@ -152,7 +157,83 @@ private fun CalculatorScreen(
 ) {
     val clipboard = LocalClipboardManager.current
     val preview = if (!evaluated) MathEngine.preview(expression) else null
-    Column(modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    val basicKeyHandler: (String) -> Unit = { key ->
+        onError(null)
+        when (key) {
+            "AC" -> { onExpression(""); onResult("0"); onEvaluated(false) }
+            "⌫" -> { if (evaluated) { onExpression(""); onResult("0"); onEvaluated(false) } else onExpression(expression.dropLast(1)) }
+            "±" -> {
+                if (evaluated) {
+                    val current = MathEngine.stripCommas(result)
+                    val numeric = current.toDoubleOrNull()
+                    if (numeric != null) {
+                        onExpression(if (numeric < 0) current.removePrefix("-") else "−($current)")
+                        onResult(MathEngine.format(-numeric))
+                        onEvaluated(true)
+                    }
+                } else {
+                    onExpression(when {
+                        expression.startsWith("−") || expression.startsWith("-") -> expression.drop(1)
+                        expression.isBlank() -> "−"
+                        else -> "−($expression)"
+                    })
+                    onEvaluated(false)
+                }
+            }
+            "%" -> { onExpression((if (evaluated) MathEngine.stripCommas(result) else expression) + "%"); onEvaluated(false) }
+            "=" -> runCatching {
+                val value = MathEngine.evaluate(expression)
+                val formatted = MathEngine.format(value)
+                onResult(formatted); onExpression(expression); onEvaluated(true)
+                if (!expression.matches(Regex("[0-9.]+"))) onHistory(HistoryEntry(expression, formatted))
+            }.onFailure { onError(it.message ?: "計算錯誤") }
+            "+", "−", "×", "÷" -> {
+                val source = if (evaluated) MathEngine.stripCommas(result) else expression
+                onExpression(if (source.isBlank()) if (key == "−") "−" else "0$key" else if (source.last() in "+−×÷") source.dropLast(1) + key else source + key)
+                onEvaluated(false)
+            }
+            else -> {
+                if (evaluated) { onExpression(if (key == ".") "0." else key); onEvaluated(false) }
+                else if (key == "." && expression.split(Regex("[+−×÷()^√%]")).last().contains(".")) Unit
+                else onExpression(if (expression == "0" && key != ".") key else expression + key)
+            }
+        }
+    }
+    val keyboardModifier = Modifier
+        .focusRequester(focusRequester)
+        .onPreviewKeyEvent { event ->
+            val native = event.nativeKeyEvent
+            if (native.action != android.view.KeyEvent.ACTION_DOWN) {
+                false
+            } else {
+                val key = when (native.keyCode) {
+                    android.view.KeyEvent.KEYCODE_DEL, android.view.KeyEvent.KEYCODE_FORWARD_DEL -> "⌫"
+                    android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_NUMPAD_ENTER -> "="
+                    android.view.KeyEvent.KEYCODE_ESCAPE -> "AC"
+                    else -> {
+                        val codePoint = native.unicodeChar
+                        if (codePoint == 0) null else when (codePoint.toChar()) {
+                            in '0'..'9' -> codePoint.toChar().toString()
+                            '.' -> "."
+                            '+' -> "+"
+                            '-' -> "−"
+                            '*' -> "×"
+                            '/' -> "÷"
+                            '%' -> "%"
+                            '(' -> "("
+                            ')' -> ")"
+                            '=' -> "="
+                            else -> null
+                        }
+                    }
+                }
+                if (key == null) false else { basicKeyHandler(key); true }
+            }
+        }
+        .focusable()
+    Column(modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp).then(keyboardModifier)) {
         Surface(Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 Column {
@@ -214,51 +295,7 @@ private fun CalculatorScreen(
             Spacer(Modifier.height(7.dp))
         }
         val keys = listOf("AC", "±", "%", "÷", "7", "8", "9", "×", "4", "5", "6", "−", "1", "2", "3", "+", "0", ".", "⌫", "=")
-        KeyGrid(keys, 4, Modifier.weight(1f), soundEnabled = soundEnabled) { key ->
-            onError(null)
-            when (key) {
-                "AC" -> { onExpression(""); onResult("0"); onEvaluated(false) }
-                "⌫" -> { if (evaluated) { onExpression(""); onResult("0"); onEvaluated(false) } else onExpression(expression.dropLast(1)) }
-                "±" -> {
-                    if (evaluated) {
-                        val current = MathEngine.stripCommas(result)
-                        val numeric = current.toDoubleOrNull()
-                        if (numeric != null) {
-                            val nextExpression = if (numeric < 0) current.removePrefix("-") else "−($current)"
-                            onExpression(nextExpression)
-                            onResult(MathEngine.format(-numeric))
-                            onEvaluated(true)
-                        }
-                    } else {
-                        onExpression(
-                            when {
-                                expression.startsWith("−") || expression.startsWith("-") -> expression.drop(1)
-                                expression.isBlank() -> "−"
-                                else -> "−($expression)"
-                            }
-                        )
-                        onEvaluated(false)
-                    }
-                }
-                "%" -> { onExpression((if (evaluated) MathEngine.stripCommas(result) else expression) + "%"); onEvaluated(false) }
-                "=" -> runCatching {
-                    val value = MathEngine.evaluate(expression)
-                    val formatted = MathEngine.format(value)
-                    onResult(formatted); onExpression(expression); onEvaluated(true)
-                    if (!expression.matches(Regex("[0-9.]+"))) onHistory(HistoryEntry(expression, formatted))
-                }.onFailure { onError(it.message ?: "計算錯誤") }
-                "+", "−", "×", "÷" -> {
-                    val source = if (evaluated) MathEngine.stripCommas(result) else expression
-                    onExpression(if (source.isBlank()) if (key == "−") "−" else "0$key" else if (source.last() in "+−×÷") source.dropLast(1) + key else source + key)
-                    onEvaluated(false)
-                }
-                else -> {
-                    if (evaluated) { onExpression(if (key == ".") "0." else key); onEvaluated(false) }
-                    else if (key == "." && expression.split(Regex("[+−×÷()^√%]")).last().contains(".")) Unit
-                    else onExpression(if (expression == "0" && key != ".") key else expression + key)
-                }
-            }
-        }
+        KeyGrid(keys, 4, Modifier.weight(1f), soundEnabled = soundEnabled, onKey = basicKeyHandler)
     }
 }
 
