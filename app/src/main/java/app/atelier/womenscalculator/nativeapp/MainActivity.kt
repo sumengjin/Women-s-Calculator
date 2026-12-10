@@ -297,8 +297,28 @@ private fun CalculatorScreen(
                         if (evaluated) { onExpression(""); onResult("0"); onEvaluated(false) }
                         else { onExpression(expression.dropLast(1)); onEvaluated(false) }
                     }
-                    "x²" -> { val base = if (evaluated) MathEngine.stripCommas(result) else expression.ifBlank { "0" }; onExpression("($base)^2"); onEvaluated(false) }
-                    "1/x" -> { onExpression("1÷(${if (evaluated) MathEngine.stripCommas(result) else expression.ifBlank { "0" }})"); onEvaluated(false) }
+                    "x²" -> {
+                        if (evaluated) {
+                            val nextExpression = "(${MathEngine.stripCommas(result)})^2"
+                            runCatching {
+                                val formatted = MathEngine.format(MathEngine.evaluate(nextExpression))
+                                onExpression(nextExpression); onResult(formatted); onEvaluated(true)
+                                onHistory(HistoryEntry(nextExpression, formatted))
+                            }.onFailure { onError(it.message ?: "計算錯誤") }
+                        } else {
+                            onExpression("${expression.ifBlank { "0" }}^2")
+                            onEvaluated(false)
+                        }
+                    }
+                    "1/x" -> {
+                        val target = if (evaluated) MathEngine.stripCommas(result) else expression.ifBlank { "0" }
+                        val nextExpression = "1÷($target)"
+                        runCatching {
+                            val formatted = MathEngine.format(MathEngine.evaluate(nextExpression))
+                            onExpression(nextExpression); onResult(formatted); onEvaluated(true)
+                            onHistory(HistoryEntry(nextExpression, formatted))
+                        }.onFailure { onError(it.message ?: "無法除以零") }
+                    }
                     else -> { onExpression(if (evaluated && key in listOf("(", "√(", "π")) key else expression + key); onEvaluated(false); onError(null) }
                 }
             }
