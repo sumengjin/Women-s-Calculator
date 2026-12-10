@@ -46,4 +46,19 @@ class MathEngineTest {
         assertThrows(IllegalArgumentException::class.java) { MathEngine.evaluate("1÷0") }
         assertThrows(IllegalArgumentException::class.java) { MathEngine.evaluate("√(−1)") }
     }
+
+    @Test fun compoundScientificAndPercentExpressions() {
+        assertEquals(100.0, MathEngine.evaluate("50%×200"), 0.0)
+        assertEquals(8.0, MathEngine.evaluate("√(16)×2"), 0.0)
+        assertEquals(15.0, MathEngine.evaluate("1+2(3+4)"), 0.0)
+        assertEquals(0.25, MathEngine.evaluate("2^(−2)"), 0.0)
+        assertEquals(0.25, MathEngine.evaluate("2^−2"), 0.0)
+    }
+
+    @Test fun precisionAndScientificFormattingMatchLegacy() {
+        assertEquals(0.3, MathEngine.evaluate("0.1+0.2"), 0.0)
+        assertEquals("1e+12", MathEngine.format(1.0e12))
+        assertEquals("1e-8", MathEngine.format(1.0e-8))
+        assertEquals("0", MathEngine.format(1.0e-15))
+    }
 }
