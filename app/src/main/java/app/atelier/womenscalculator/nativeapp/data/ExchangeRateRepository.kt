@@ -19,6 +19,10 @@ import java.util.Locale
 
 private val Context.exchangeRateStore by preferencesDataStore(name = "womens_calculator_fx")
 
+internal fun isRateCacheFresh(fetchedAtMillis: Long, nowMillis: Long, ttlMillis: Long): Boolean =
+    fetchedAtMillis > 0L && ttlMillis > 0L && nowMillis >= fetchedAtMillis &&
+        nowMillis - fetchedAtMillis < ttlMillis
+
 data class ExchangeRateLoadResult(val snapshot: RateSnapshot, val warning: String? = null)
 
 class ExchangeRateRepository(context: Context) {
@@ -34,7 +38,7 @@ class ExchangeRateRepository(context: Context) {
 
     suspend fun load(): ExchangeRateLoadResult {
         val cached = cached()
-        if (cached != null && System.currentTimeMillis() - cached.fetchedAtMillis < ttlMillis) {
+        if (cached != null && isRateCacheFresh(cached.fetchedAtMillis, System.currentTimeMillis(), ttlMillis)) {
             return ExchangeRateLoadResult(cached)
         }
         return try {
