@@ -44,12 +44,13 @@ class FeatureCalculationsTest {
  }
  @Test fun cycleForecastsAreConsistent() { val e=CycleMath.estimate(LocalDate.parse("2026-11-01"),28,5,LocalDate.parse("2026-11-14")); assertEquals(14,e.cycleDay); assertEquals(LocalDate.parse("2026-11-29"),e.nextPeriod); assertEquals(3,e.forecasts.size) }
  @Test fun cycleForecastCrossesYearAndLeapFebruaryCorrectly() {
-  val e = CycleMath.estimate(LocalDate.parse("2026-12-20"), 28, 5, LocalDate.parse("2026-12-31"))
+  val e = CycleMath.estimate(LocalDate.parse("2027-12-31"), 28, 5, LocalDate.parse("2028-01-11"))
   assertEquals(12, e.cycleDay)
-  assertEquals(LocalDate.parse("2027-01-17"), e.nextPeriod)
-  assertEquals(LocalDate.parse("2027-01-03"), e.ovulation)
-  assertEquals(LocalDate.parse("2027-02-14"), e.forecasts.first().periodStart)
-  assertEquals(LocalDate.parse("2027-02-18"), e.forecasts.first().periodEnd)
+  assertEquals(LocalDate.parse("2028-01-28"), e.nextPeriod)
+  assertEquals(LocalDate.parse("2028-01-14"), e.ovulation)
+  assertEquals(LocalDate.parse("2028-01-28"), e.forecasts.first().periodStart)
+  assertEquals(LocalDate.parse("2028-02-25"), e.forecasts[1].periodStart)
+  assertEquals(LocalDate.parse("2028-02-29"), e.forecasts[1].periodEnd)
  }
  @Test fun cycleAndWellnessInputsRespectLegacyBounds() {
   val cycle = CycleMath.estimate(LocalDate.parse("2026-12-01"), 20, 11, LocalDate.parse("2026-12-02"))
