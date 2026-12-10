@@ -43,17 +43,42 @@ private fun WomensCalculatorApp() {
     var selected by rememberLocalString("active_tab", "計算器")
     var expression by rememberLocalString("calculator_expression", "")
     var result by rememberLocalString("calculator_result", "0")
+    var themeId by rememberLocalString("theme_id", "rose-porcelain")
     var evaluated by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var scientific by remember { mutableStateOf(false) }
     var soundEnabled by remember { mutableStateOf(true) }
+    var themeMenu by remember { mutableStateOf(false) }
+    val palette = NativeThemes.get(themeId)
+    val scheme = if (palette.dark) darkColorScheme(
+        primary = palette.accent, onPrimary = Color(0xFF1C1116), background = palette.canvas,
+        surface = palette.surface, onSurface = palette.text, surfaceVariant = palette.surfaceVariant,
+        onSurfaceVariant = palette.muted
+    ) else lightColorScheme(
+        primary = palette.accent, onPrimary = Color.White, background = palette.canvas,
+        surface = palette.surface, onSurface = palette.text, surfaceVariant = palette.surfaceVariant,
+        onSurfaceVariant = palette.muted
+    )
     val history = remember { mutableStateListOf<HistoryEntry>() }
 
-    MaterialTheme(colorScheme = lightColorScheme(primary = Rose, background = Canvas, surface = Color.White)) {
-        Scaffold(containerColor = Canvas, topBar = {
-            Column(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 18.dp, vertical = 14.dp)) {
-                Text("Women's Calculator", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(12.dp))
+    MaterialTheme(colorScheme = scheme) {
+        Scaffold(containerColor = palette.canvas, topBar = {
+            Column(Modifier.fillMaxWidth().background(palette.surface).padding(horizontal = 18.dp, vertical = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    Text("Women's Calculator", color = palette.text, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                    Box {
+                        TextButton(onClick = { themeMenu = true }) { Text("外觀色調", color = palette.accent) }
+                        DropdownMenu(expanded = themeMenu, onDismissRequest = { themeMenu = false }) {
+                            NativeThemes.all.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Column { Text(option.name); Text(option.subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                                    onClick = { themeId = option.id; themeMenu = false },
+                                    trailingIcon = { if (themeId == option.id) Text("✓", color = palette.accent) }
+                                )
+                            }
+                        }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("計算器", "購物分帳", "匯率轉換", "週期估算", "健康工具").forEach { tab ->
                         FilterChip(selected = selected == tab, onClick = { selected = tab }, label = { Text(tab, fontSize = 12.sp) })
