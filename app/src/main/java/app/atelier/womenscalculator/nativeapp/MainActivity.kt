@@ -332,10 +332,7 @@ private fun CalculatorScreen(
             KeyGrid(sci, 4, Modifier.height(52.dp), soundEnabled = soundEnabled) { key ->
                 onError(null)
                 when (key) {
-                    "⌫" -> {
-                        if (evaluated) { onExpression(""); onResult("0"); onEvaluated(false) }
-                        else { onExpression(expression.dropLast(1)); onEvaluated(false) }
-                    }
+                    "⌫", "%" -> basicKeyHandler(key)
                     "x²" -> {
                         if (evaluated) {
                             val nextExpression = "(${MathEngine.stripCommas(result)})^2"
